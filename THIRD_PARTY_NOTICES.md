@@ -36,9 +36,9 @@ focus. uses Grace’s canonical unmodified SVG only to identify the **Start in G
 
 ## Font Awesome Free brand icons
 
-The YouTube, Instagram, X, Reddit, Facebook, TikTok, WhatsApp and Google icons in `packages/ui/src/SiteMark.svelte` are from Font Awesome Free 6.7.2, Copyright Fonticons, Inc. (https://fontawesome.com), licensed under Creative Commons Attribution 4.0 International: https://creativecommons.org/licenses/by/4.0/. Source: https://github.com/FortAwesome/Font-Awesome/tree/6.7.2/svgs/brands. The paths are unmodified and rendered in monochrome for theme contrast. Trademarks belong to their respective owners and identify services only, not affiliation or endorsement.
+The YouTube, Instagram, X, Reddit, Facebook, TikTok, WhatsApp and Google outlines in `packages/ui/src/site-mark-paths.ts` are from Font Awesome Free 6.7.2, Copyright Fonticons, Inc. (https://fontawesome.com), licensed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). [Pinned SVG sources](https://github.com/FortAwesome/Font-Awesome/tree/6.7.2/svgs/brands). Extension, feed and title fallback marks retain the unmodified paths. The desktop Sites rail uses monochrome 20×20 pixel-mask adaptations of those eight outlines (`apps/desktop/src/site-mark-pixels.ts`). Sites title adaptations of YouTube, X, Reddit, Facebook, TikTok, WhatsApp and Google add depth and color where applicable, including a white insert from Reddit’s negative-space contour and locally clipped color regions for Google. Trademarks identify services only, not affiliation or endorsement.
 
-LinkedIn is represented by a neutral monogram rather than its logo: its [guidelines](https://brand.linkedin.com/in-logo) do not identify this catalog use as an allowed use. Custom sites use a neutral globe.
+The Sites title camera and wire globe use original focus. geometry, not the frozen preview's bundled models. LinkedIn retains a neutral `LI` monogram: its [guidelines](https://brand.linkedin.com/in-logo) do not identify this use as allowed, and authorization for the preview's blue `in` mark has not been documented.
 
 ## Original print artwork
 
