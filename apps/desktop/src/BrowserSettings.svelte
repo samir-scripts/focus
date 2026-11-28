@@ -92,7 +92,7 @@
   <div class="section-heading">
     <h2 id="browser-settings">Browsers</h2>
     {#if bridge}
-      <button type="button" bind:this={rescanButton} aria-disabled={scanning || !!busy}
+      <button type="button" class="tactile-action" bind:this={rescanButton} aria-disabled={scanning || !!busy}
         onclick={() => { if (!busy) void rescan(); }}>Rescan</button>
     {/if}
   </div>
@@ -137,7 +137,7 @@
             </p>
           </div>
           {#if actionable}
-            <button type="button" aria-label={`${action} in ${family.name}, ${target.label}`}
+            <button type="button" class="tactile-action" aria-label={`${action} in ${family.name}, ${target.label}`}
               aria-disabled={!!busy || scanning || scanError} onclick={() => change(target, remove)}>{action}</button>
           {/if}
         </div>
@@ -152,11 +152,11 @@
           </div>
           {#if confirm === profile.id}
             <div class="actions">
-              <button type="button" bind:this={confirmation} onclick={() => removeProfile(profile.id)}>Remove profile</button>
-              <button type="button" onclick={cancelRemove}>Cancel</button>
+              <button type="button" class="tactile-action" bind:this={confirmation} onclick={() => removeProfile(profile.id)}>Remove profile</button>
+              <button type="button" class="tactile-action" onclick={cancelRemove}>Cancel</button>
             </div>
           {:else}
-            <button type="button" aria-label={`Remove ${profile.label} profile`} onclick={() => askRemove(profile.id)}>Remove</button>
+            <button type="button" class="tactile-action" aria-label={`Remove ${profile.label} profile`} onclick={() => askRemove(profile.id)}>Remove</button>
           {/if}
         </div>
       {/each}
@@ -184,7 +184,7 @@
   .row + .row { border-block-start: 1px solid var(--divider); }
   .row > div:first-child { flex: 1 1 22ch; min-inline-size: 0; }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-  button { min-block-size: 36px; max-inline-size: 100%; font: inherit; color: var(--ink); padding: 4px 9px; border: 1px solid var(--edge); border-radius: var(--radius-control); background: var(--surface); cursor: pointer; overflow-wrap: anywhere; transition: color var(--motion-hover) var(--ease), background-color var(--motion-hover) var(--ease), transform var(--motion-press) var(--ease); }
+  button { min-block-size: 36px; max-inline-size: 100%; font: inherit; color: var(--ink); padding: 4px 9px; border: 1px solid var(--edge); border-radius: var(--radius-control); background: var(--surface); cursor: pointer; overflow-wrap: anywhere; --tactile-ink: var(--canvas); }
   @media (forced-colors: none) {
     .family, .row + .row { position: relative; border-color: transparent; }
     .family::before, .row + .row::before {
@@ -204,10 +204,5 @@
       mask: url('./assets/ink-rule.svg') repeat left center / 223px 2px;
     }
   }
-  button[aria-disabled='true'] { color: var(--muted); cursor: default; }
-  button:not([aria-disabled='true']):is(:hover, :active) { color: var(--canvas); background: var(--ink); }
-  button:not([aria-disabled='true']):active { transform: translateY(1px); }
-  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-  @media (prefers-reduced-motion: reduce) { button { transition: none; } button:not([aria-disabled='true']):active { transform: none; } }
-  @media (forced-colors: active) { button:focus-visible { outline-color: Highlight; } button[aria-disabled='true'] { color: GrayText; } }
+  button[aria-disabled='true'] { cursor: default; }
 </style>
