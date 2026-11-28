@@ -2,7 +2,7 @@
   import SiteMark from '@focus/ui/SiteMark.svelte';
   import type { ContentRules } from './browser';
 
-  let { rules, pulse }: { rules: Exclude<ContentRules, { site: 'instagram' | 'tiktok' }>; pulse: number } = $props();
+  let { rules, pulse, grayscale }: { rules: Exclude<ContentRules, { site: 'instagram' | 'tiktok' }>; pulse: number; grayscale: boolean } = $props();
   const icons = {
     search: 'M10 9.5l4 4M11 7.5a3.5 3.5 0 1 1-7 0a3.5 3.5 0 0 1 7 0Z',
     up: 'M8 13V3M4 7l4-4l4 4', down: 'M8 3v10m-4-4l4 4l4-4',
@@ -33,6 +33,7 @@
   <div class="lines"><i class="bone"></i><i class="bone short"></i></div>
 {/snippet}
 {#snippet videos(portrait: boolean)}
+  <span class="sample-label">{portrait ? 'Sample Short videos' : 'Sample recommended videos'}</span>
   <div class="videos" class:portrait>
     {#each (portrait ? [1, 2, 3] : [1, 2]) as slot (slot)}
       <div><div class="bone thumb">{#if !portrait}<i class="duration"></i>{/if}</div>
@@ -41,30 +42,33 @@
     {/each}
   </div>
 {/snippet}
-{#snippet redditPost()}
+{#snippet redditPost(label: string)}
+  <span class="sample-label">{label}</span>
   <div class="community"><i class="bone avatar"></i>r/<i class="bone name"></i></div>
   {@render lines()}
   <div class="actions"><span>{@render icon('up')}<i class="bone"></i>{@render icon('down')}</span><span>{@render icon('comment')}</span><span>{@render icon('share')}</span></div>
 {/snippet}
-{#snippet xPost(media: boolean)}
-  <div class="post"><i class="bone avatar"></i><div><i class="bone name"></i>{@render lines()}{#if media}<div class="bone media"></div>{/if}</div></div>
+{#snippet xPost(label: string, media: boolean)}
+  <div class="post"><i class="bone avatar"></i><div><span class="sample-label">{label}</span>{@render lines()}{#if media}<div class="bone media"></div>{/if}</div></div>
 {/snippet}
 {#snippet feed(apply: boolean)}
-  <div class="illustration" data-site={rules.site} aria-hidden="true">
+  <div class="illustration" data-site={rules.site} class:grayscale={apply && grayscale}>
     <div class="masthead"><span class="brand"><span class="mark"><SiteMark id={rules.site} size={15} /></span>{rules.site === 'x' ? 'Home' : rules.site === 'reddit' ? 'reddit' : 'YouTube'}</span>
       {#if rules.site !== 'x'}<span class="search">{@render icon('search')}<span>{rules.site === 'reddit' ? 'Search Reddit' : 'Search'}</span></span>{/if}
     </div>
     {#if rules.site === 'x'}
       {@const following = apply && rules.openFollowing}
       <div class="tabs"><span class:chosen={!following}>For you</span><span class:chosen={following}>Following</span></div>
-      {#if apply && rules.hideForYou}{@render hidden()}{:else}{@render xPost(!following)}{@render xPost(false)}{/if}
+      {#if apply && rules.hideForYou}{@render hidden()}
+      {:else if !following}{@render xPost('Sample For you post', true)}{/if}
+      {@render xPost('Sample post from an account you follow', false)}
     {:else if rules.site === 'reddit'}
       <div class="tabs"><span class="chosen">For You</span><span>Following</span></div>
       <div class="sample"><strong>Suggested post</strong>
-        {#if apply && (rules.hideRecommendations || rules.hideAllHome)}{@render hidden()}{:else}{@render redditPost()}{/if}
+        {#if apply && (rules.hideRecommendations || rules.hideAllHome)}{@render hidden()}{:else}{@render redditPost('Sample recommendation')}{/if}
       </div>
       <div class="sample"><strong>Following</strong>
-        {#if apply && rules.hideAllHome}{@render hidden()}{:else}{@render redditPost()}{/if}
+        {#if apply && rules.hideAllHome}{@render hidden()}{:else}{@render redditPost('Sample post from a community you follow')}{/if}
       </div>
     {:else}
       <div class="topics"><span>All</span><span>Music</span><span>Live</span></div>
@@ -103,6 +107,8 @@
   .after > p { color: var(--ink); font-weight: 700; }
   .protected { margin-top: 8px; }
   .illustration { --site-brand: var(--ink); padding: 0 10px 9px; }
+  .sample-label { display: block; margin-block-end: 4px; }
+  @media (forced-colors: none) { .grayscale { filter: grayscale(1); } }
   [data-site='youtube'] { --site-brand: #ce222b; }
   [data-site='reddit'] { --site-brand: #b93614; }
   :global(html[data-theme='dark']) [data-site='youtube'] { --site-brand: #ff6470; }
@@ -135,7 +141,7 @@
   .name { width: 39px; height: 4px; }
   .post { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 7px; padding: 5px 0; }
   .post .avatar { width: 20px; height: 20px; }
-  .post .name, .community { margin-bottom: 4px; }
+  .community { margin-bottom: 4px; }
   .media { height: 33px; margin-top: 5px; }
   .community, .actions, .actions span { gap: 4px; }
   .community, .actions { color: var(--muted); }

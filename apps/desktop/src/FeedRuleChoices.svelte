@@ -33,7 +33,7 @@
 </script>
 
 {#if rules.site !== 'tiktok'}
-<fieldset aria-label={rules.site === 'instagram' ? 'Instagram content rules' : independent ? 'Discovery' : 'Home feed'} disabled={busy} class:instagram={rules.site === 'instagram'}>
+<fieldset aria-label={rules.site === 'instagram' ? 'Instagram content rules' : independent ? 'Discovery' : 'Home feed'} disabled={busy}>
   {#each labels[rules.site] as [label, hint], index (label)}
     <label onpointerdown={() => { pointer = true; }} onpointercancel={() => { pointer = false; }}>
       <input type={independent ? 'checkbox' : 'radio'} name={independent ? undefined : `${rules.site}-feed`}
@@ -64,15 +64,13 @@
 
 <style>
   fieldset { border: 0; padding: 0; margin: 4px 0 0; min-width: 0; }
-  label { display: flex; align-items: baseline; gap: 8px; min-height: 32px; padding-block: 4px; font-size: 14px; cursor: pointer; }
-  input { margin: 0; width: 15px; height: 15px; align-self: start; margin-top: 2px; flex: none; accent-color: var(--accent); }
+  label { display: flex; align-items: start; gap: 8px; min-height: 24px; padding-block: 2px; font-size: 14px; line-height: 20px; cursor: pointer; }
+  label:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+  input { margin: 2px 0 0; width: 16px; height: 16px; flex: none; accent-color: var(--accent); }
   input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-  small { color: var(--muted); font-size: 12px; }
-  .instagram small { display: block; }
+  small { display: block; color: var(--muted); font-size: 12px; line-height: 16px; }
   .navigation legend { padding: 0; font-size: 14px; font-weight: 700; }
-  .navigation label { align-items: start; min-height: 0; padding-block: 3px; }
-  .navigation small { display: block; margin-top: 1px; }
-  .comments { display: block; margin: 3px 0 0 23px; }
+  .comments { margin: 3px 0 0 24px; }
   @media (forced-colors: none) {
     input {
       appearance: none; display: grid; place-items: center;
@@ -87,5 +85,5 @@
     input[type='radio']:checked::after { width: 6px; height: 6px; border-radius: 50%; }
     input:disabled { opacity: .55; }
   }
-  @media (max-width: 635px) { small { display: block; } }
+  @media (forced-colors: active) { input:focus-visible { outline-color: Highlight; } }
 </style>
