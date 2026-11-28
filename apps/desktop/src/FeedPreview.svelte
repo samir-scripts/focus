@@ -21,6 +21,8 @@
     if (rules.hideHomeRecommendations) return rules.hideShorts ? 'Recommendations and Shorts hidden' : 'Recommendations hidden · Shorts stay';
     return rules.hideShorts ? 'Shorts hidden · Recommendations stay' : 'Same as before';
   });
+  let comparisonSummary = $derived(!grayscale ? summary : summary === 'Same as before'
+    ? 'Grayscale enabled' : `${summary} · Grayscale enabled`);
 </script>
 
 {#snippet icon(name: keyof typeof icons)}
@@ -86,7 +88,7 @@
   <header><h2>Feed preview</h2><span>Illustrative sample content</span></header>
   <div class="comparison">
     <section class="pane" aria-label="Before"><h3>Before</h3><p>Unfiltered sample</p>{@render feed(false)}</section>
-    <section class="pane after" aria-label="With rules"><h3>With rules</h3><p aria-live="polite">{summary}</p>
+    <section class="pane after" aria-label="With rules"><h3>With rules</h3><p aria-live="polite">{comparisonSummary}</p>
       {#key pulse}<div class:pulse={pulse > 0}>{@render feed(true)}</div>{/key}
     </section>
   </div>
