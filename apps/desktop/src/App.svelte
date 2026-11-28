@@ -1254,7 +1254,7 @@
     display: grid; place-items: center; inline-size: 16px; block-size: 16px;
     border: 1px solid currentColor; border-radius: 50%; font-size: 12px;
   }
-  .rule-info:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .rule-info:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   @media (forced-colors: active) {
     .rule-info { forced-color-adjust: none; color: CanvasText; }
     .rule-info:not(:disabled):is(:hover, :active) { background: Highlight; color: HighlightText; }
