@@ -1,5 +1,12 @@
 const size = 56;
 
+export interface TitleMesh {
+  /** Packed triangle vertices: x, y, z, zero-based material index (same for all three vertices). */
+  readonly mesh: Float32Array;
+  /** One inherited #RRGGBB custom property per material, in mesh index order. */
+  readonly materials: readonly [`--${string}`, ...`--${string}`[]];
+}
+
 function meshFit(mesh: Float32Array) {
   let radius = 0;
   for (let i = 0; i < mesh.length; i += 4) radius = Math.max(radius, Math.hypot(mesh[i], mesh[i + 1], mesh[i + 2]));
@@ -13,7 +20,7 @@ const mix = (a: Color, b: Color, t: number): Color => [
   Math.round(a[2] + (b[2] - a[2]) * t),
 ];
 
-export function titleInks(element: HTMLElement) {
+export function titleInks(element: HTMLElement, materials: TitleMesh['materials']) {
   const style = getComputedStyle(element);
   const rgb = (name: string): Color => {
     const hex = parseInt(style.getPropertyValue(name).trim().slice(1), 16);
@@ -21,7 +28,7 @@ export function titleInks(element: HTMLElement) {
   };
   const paper = rgb('--canvas');
   const light = rgb(style.colorScheme === 'dark' ? '--ink' : '--surface');
-  return ['--accent', '--secondary'].flatMap(name => {
+  return materials.flatMap(name => {
     const base = rgb(name);
     return [mix(paper, base, .15), mix(paper, base, .43), mix(base, paper, .14), base, mix(base, light, .40)];
   });
@@ -68,7 +75,7 @@ export function drawRest(canvas: HTMLCanvasElement, mesh: Float32Array, inks: Co
   ctx.putImageData(image, 0, 0);
 }
 
-export function createTitleRenderer(canvas: HTMLCanvasElement, mesh: Float32Array) {
+export function createTitleRenderer(canvas: HTMLCanvasElement, { mesh, materials }: TitleMesh) {
   const gl = canvas.getContext('webgl2', { antialias: false, powerPreference: 'low-power' });
   if (!gl) return;
   const program = gl.createProgram();
@@ -95,7 +102,7 @@ export function createTitleRenderer(canvas: HTMLCanvasElement, mesh: Float32Arra
       precision highp float;
       in vec3 view;
       flat in int material;
-      uniform vec3 inks[10];
+      uniform vec3 inks[${materials.length * 5}];
       out vec4 pixel;
       const int bayer[16] = int[16](${bayer.join(',')});
       void main() {

@@ -2,10 +2,11 @@
   import { onMount } from 'svelte';
   import { TitleMotion } from './motion';
   import { createTitleRenderer, drawRest, titleInks } from './pixels';
+  import type { TitleMesh } from './pixels';
 
-  let { mesh, label, illustrations, paused, themeKey }: {
-    // Immutable for this mount; remount to display another mesh.
-    mesh: Float32Array;
+  let { model, label, illustrations, paused, themeKey }: {
+    // Immutable for this mount; remount to display another model.
+    model: TitleMesh;
     label: string;
     illustrations: boolean;
     paused: boolean;
@@ -68,20 +69,21 @@
       const now = performance.now();
       const visible = illustrations && !colors.matches && !document.hidden && inView;
       const eligible = visible && !paused && !reduced.matches && !!renderer;
-      const animate = eligible && !drag && now >= holdUntil;
-      if (!animate && running) {
+      const orbiting = eligible && !drag && now >= holdUntil;
+      if (orbiting) motion.resume(now);
+      else motion.suspend(now);
+      motion.setBobbing(now, eligible);
+      if (!eligible && running) {
         cancelAnimationFrame(frame);
         frame = 0;
-        motion.suspend(now);
       }
-      if (animate && !running) {
-        motion.resume(now);
+      if (eligible && !running) {
         lastPaint = -Infinity;
         frame = requestAnimationFrame(tick);
       }
-      running = animate;
+      running = eligible;
       clearTimeout(wake);
-      if (eligible && !drag && !animate) wake = window.setTimeout(sync, holdUntil - now);
+      if (eligible && !drag && !orbiting) wake = window.setTimeout(sync, holdUntil - now);
       if (visible && renderer) paint(now);
     }
 
@@ -90,18 +92,18 @@
       if (!illustrations || forced || document.hidden || !inView) release();
       if (illustrations && !forced && !document.hidden && inView) {
         if (available && !renderer) {
-          renderer = createTitleRenderer(canvas, mesh);
+          renderer = createTitleRenderer(canvas, model);
           available = !!renderer;
           live = available;
           theme = '';
         }
-        const inks = titleInks(slot);
+        const inks = titleInks(slot, model.materials);
         const next = inks.join();
         if (next !== theme) {
           theme = next;
           lastYaw = NaN;
           if (renderer) renderer.theme(inks);
-          else drawRest(still, mesh, inks);
+          else drawRest(still, model.mesh, inks);
         }
       }
       sync();

@@ -1,6 +1,8 @@
+import type { TitleMesh } from './pixels';
+
 // Original Focus gear from the approved desktop replay's mountHeading/washer.
 // Three concentric solids: toothed body and two raised secondary-ink collars.
-export const gear = new Float32Array(makeGear());
+export const gear: TitleMesh = { mesh: new Float32Array(makeGear()), materials: ['--accent', '--secondary'] };
 
 function makeGear() {
   const vertices: number[] = [];

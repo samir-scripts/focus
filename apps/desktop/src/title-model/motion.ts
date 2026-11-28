@@ -1,6 +1,7 @@
 const TAU = Math.PI * 2;
 const turnMs = 22_000;
 const dwellMs = 4_000;
+const bobMs = 3500;
 
 // Invert the approved CSS ease-in-out curve: cubic-bezier(.42, 0, .58, 1).
 function ease(x: number) {
@@ -18,6 +19,8 @@ function ease(x: number) {
 export class TitleMotion {
   #elapsed = 0;
   #start: number | undefined;
+  #bobElapsed = 0;
+  #bobStart: number | undefined;
   #yaw = 0;
   #pitch = 0;
 
@@ -27,6 +30,14 @@ export class TitleMotion {
   }
 
   resume(now: number) { this.#start ??= now; }
+
+  setBobbing(now: number, running: boolean) {
+    if (running) this.#bobStart ??= now;
+    else if (this.#bobStart !== undefined) {
+      this.#bobElapsed = this.#bobAge(now) % bobMs;
+      this.#bobStart = undefined;
+    }
+  }
 
   rotate(yaw: number, pitch: number) {
     this.#yaw = (this.#yaw + yaw) % TAU;
@@ -40,10 +51,12 @@ export class TitleMotion {
 
   #age(now: number) { return this.#elapsed + (this.#start === undefined ? 0 : Math.max(0, now - this.#start)); }
 
+  #bobAge(now: number) { return this.#bobElapsed + (this.#bobStart === undefined ? 0 : Math.max(0, now - this.#bobStart)); }
+
   pose(now: number) {
     const age = this.#age(now);
     const turn = Math.max(0, (age % turnMs - dwellMs) / (turnMs - dwellMs));
-    const bob = age % 3500 / 1750;
+    const bob = this.#bobAge(now) % bobMs / (bobMs / 2);
     return {
       yaw: -.29 + this.#yaw + TAU * turn - Math.sin(TAU * turn),
       pitch: .12 + this.#pitch,

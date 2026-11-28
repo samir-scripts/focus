@@ -27,7 +27,7 @@
   </section>
   <div class="heading" {hidden}>
     {#if mounted}
-      <TitleModel mesh={gear} label="Gear model" {illustrations} {paused} themeKey={`${theme}:${palette}`} />
+      <TitleModel model={gear} label="Gear model" {illustrations} {paused} themeKey={`${theme}:${palette}`} />
     {:else}
       <div class="art-slot" aria-hidden="true"></div>
     {/if}
