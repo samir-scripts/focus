@@ -26,7 +26,10 @@
   import PlannerRetention from './PlannerRetention.svelte';
   import { reading, readingSettingsRecovery, type ReadingSettings } from './reading';
   import TitleModel from './title-model/TitleModel.svelte';
-  import { siteTitleModel } from './title-model/site-models';
+  import { siteMarkPixels } from './site-mark-pixels';
+  const loadSiteModel = (id: string) => import('./title-model/site-models').then(
+    ({ siteTitleModel }) => siteTitleModel(id)
+  ).catch(() => undefined);
 
   let {
     browserBridge = isTauri() ? nativeBrowserBridge : null,
@@ -568,13 +571,20 @@
         <h2 id="library-heading">Site Library</h2>
         <ul bind:this={libraryList}>
           {#each sites as entry (entry.id)}
+            {@const pixelMark = siteMarkPixels.get(entry.id)}
             <li>
               <button type="button" aria-label={entry.label} aria-pressed={siteId === entry.id} onclick={(event) => {
                 if (siteId === entry.id) return;
                 revealSite = event.detail > 0;
                 siteId = entry.id;
               }}>
-                <span class="site-mark"><SiteMark id={entry.id} size={20} sites /></span>
+                <span class="site-mark">
+                  {#if pixelMark}
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d={pixelMark} /></svg>
+                  {:else}
+                    <SiteMark id={entry.id} size={20} sites />
+                  {/if}
+                </span>
                 <span class="library-label">{entry.label}<small>{entry.hostname}</small></span>
               </button>
             </li>
@@ -645,21 +655,22 @@
               </div>
             {/if}
           {:else if page === 'Sites'}
-            {@const model = appearance.printIllustrations ? siteTitleModel(site.id) : undefined}
             <header class="page-heading site-title-row">
               {#key site.id}
                 <div class="site-heading">
                   <div class="site-title-mark">
-                    {#if model}
-                      <div class="site-title-model">
-                        <TitleModel {model} label={`${site.label} ${site.id.startsWith('custom:') ? 'wire globe' : 'title model'}`}
-                          illustrations={appearance.printIllustrations} paused={appearance.tonerPaused}
-                          themeKey={`${appearance.mode}:${appearance.light}:${appearance.dark}`} />
-                      </div>
+                    {#if appearance.printIllustrations && site.id !== 'linkedin'}
+                      {#await loadSiteModel(site.id) then model}
+                        {#if model}
+                          <div class="site-title-model">
+                            <TitleModel {model} label={`${site.label} ${site.id.startsWith('custom:') ? 'wire globe' : 'title model'}`}
+                              illustrations={appearance.printIllustrations} paused={appearance.tonerPaused}
+                              themeKey={`${appearance.mode}:${appearance.light}:${appearance.dark}`} />
+                          </div>
+                        {/if}
+                      {/await}
                     {/if}
-                    <span class="site-mark" class:model-fallback={model}
-                      role={site.id === 'linkedin' ? 'img' : undefined}
-                      aria-label={site.id === 'linkedin' ? 'LinkedIn neutral monogram' : undefined}>
+                    <span class="site-mark" role="img" aria-label={site.id === 'linkedin' ? 'LinkedIn neutral monogram' : `${site.label} site mark`}>
                       <SiteMark id={site.id} size={site.id === 'linkedin' ? 42 : 27} sites />
                     </span>
                   </div>
@@ -1013,6 +1024,7 @@
   li button { width: 100%; min-height: 42px; gap: 12px; }
   li button:focus-visible { outline-offset: -4px; }
   .site-mark { display: grid; place-items: center; flex: none; color: var(--muted); }
+  .library .site-mark { forced-color-adjust: auto; }
   [aria-pressed='true'] .site-mark, .site-heading .site-mark { color: var(--ink); }
   li button:is(:hover, :active) .site-mark { color: var(--on-accent); }
   li button[aria-pressed='true'] {
@@ -1210,14 +1222,15 @@
   .site-title-mark > * { position: absolute; left: 50%; transform: translate(-50%, -50%); }
   .site-title-mark {
     --youtube-red: #e42020; --site-white: #ffffff; --reddit-orange: #f34b16;
-    --camera-body: #bd967b; --camera-trim: #423f4b; --camera-lens: #34587d;
+    --camera-body: #c5a086; --camera-trim: #343248; --camera-lens: #254c7f;
+    --camera-base: #e8d9b9; --camera-rim: #6395ab; --camera-detail: #c34a49;
     --facebook-blue: #1877f2; --whatsapp-green: #25b967;
     --google-blue: #4285f4; --google-red: #ea4335; --google-yellow: #fbbc05; --google-green: #34a853;
   }
-  .model-fallback { display: none; }
+  .site-title-model:has(:global([data-title-rendered])) + .site-mark { display: none; }
   @media (forced-colors: active) {
     .site-title-model { display: none; }
-    .site-title-mark .model-fallback { display: grid; color: CanvasText; }
+    .site-title-mark .site-mark { display: grid; color: CanvasText; }
   }
   .impression { pointer-events: none; }
   .sheet { width: 192px; max-width: 100%; }
