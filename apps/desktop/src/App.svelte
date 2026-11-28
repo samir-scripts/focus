@@ -1255,8 +1255,14 @@
     border: 1px solid currentColor; border-radius: 50%; font-size: 12px;
   }
   .rule-info:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  @media (forced-colors: active) {
+    .rule-info { forced-color-adjust: none; color: CanvasText; }
+    .rule-info:not(:disabled):is(:hover, :active) { background: Highlight; color: HighlightText; }
+    .rule-info:focus-visible { outline-color: Highlight; }
+  }
   .rule-heading [role='tooltip'] {
-    position: absolute; z-index: 2; inset-block-start: 100%; inset-inline-start: 0; box-sizing: border-box;
+    /* Overlap the trigger edge so hit-test rounding cannot break hover. */
+    position: absolute; z-index: 2; inset-block-start: calc(100% - 1px); inset-inline-start: 0; box-sizing: border-box;
     max-width: min(32ch, 100%); padding: 6px 8px; border: 1px solid var(--edge);
     border-radius: var(--radius-control); background: var(--surface); color: var(--ink); font-size: 12px;
   }
