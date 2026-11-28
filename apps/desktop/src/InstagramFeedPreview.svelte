@@ -41,7 +41,7 @@
   <header><h2>Feed preview</h2><span>Illustrative sample content</span></header>
   <div class="views" role="group" aria-label="Preview surface">
     {#each views as option (option)}
-      <button type="button" aria-pressed={view === option} onclick={() => { view = option; }}>{option}</button>
+      <button type="button" class="tactile-action" aria-pressed={view === option} onclick={() => { view = option; }}>{option}</button>
     {/each}
   </div>
   <div class="comparison">
@@ -59,7 +59,7 @@
   header span, small, .pane > p { color: var(--muted); }
   .views { flex-wrap: wrap; margin-block: 8px; }
   button { min-height: 30px; border: 1px solid var(--edge); border-radius: var(--radius-control); background: var(--surface); color: var(--ink); font: inherit; }
-  button[aria-pressed='true'], button:is(:hover, :active) { background: var(--accent); color: var(--on-accent); }
+  button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   .comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .pane { min-width: 0; border: 1px solid var(--edge); border-radius: var(--radius-control); overflow: hidden; background: var(--surface); }

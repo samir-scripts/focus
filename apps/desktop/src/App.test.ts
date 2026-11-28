@@ -145,7 +145,9 @@ describe('desktop shell', () => {
     let enabled = false;
     let revision = 0;
     render(App, { browserBridge: {
-      state: async () => ({ revision, hideShorts: enabled, accessibility: { holdSeconds: 15, twoStepConfirmation: false }, sites: [], pending: [], profiles: [], open: null }),
+      state: async () => ({ revision, hideShorts: enabled, accessibility: { holdSeconds: 15, twoStepConfirmation: false },
+        sites: [{ id: 'linkedin', label: 'LinkedIn', hosts: ['www.linkedin.com'], entry: { mode: 'allow' }, grayscale: false, rules: {} }],
+        pending: [], profiles: [], open: null }),
       scan: async () => ({ supported: true, targets: [] }),
       install: async () => 'cancelled',
       removeInstallation: async () => 'cancelled',
@@ -167,6 +169,13 @@ describe('desktop shell', () => {
     await screen.findByText('No browsers connected');
     expect(enabled).toBe(true);
     expect(rule.checked).toBe(true);
+    await fireEvent.click(screen.getByRole('button', { name: 'LinkedIn' }));
+    const info = screen.getByRole('button', { name: 'Where content rules apply' });
+    info.focus();
+    expect(await screen.findByRole('tooltip')).toBeTruthy();
+    await fireEvent.keyDown(info, { key: 'Escape' });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    expect(document.activeElement).toBe(info);
   });
 
   it('previews a pending feed choice without changing Before and rolls back to the latest saved rules', async () => {
