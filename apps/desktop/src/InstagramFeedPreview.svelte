@@ -10,6 +10,8 @@
     : view === 'Home' && rules.hideSuggestedHome && rules.hideReelsDiscovery ? 'Suggestions and Reels discovery hidden'
     : view === 'Home' && rules.hideSuggestedHome ? 'Suggested posts hidden'
     : view === 'Home' && rules.hideReelsDiscovery ? 'Reels discovery hidden' : 'Same as before');
+  let comparisonSummary = $derived(!grayscale ? summary : summary === 'Same as before'
+    ? 'Grayscale enabled' : `${summary} · Grayscale enabled`);
 </script>
 
 {#snippet post(title: string, detail: string, suggested = false)}
@@ -46,7 +48,7 @@
   </div>
   <div class="comparison">
     <section class="pane" aria-label="Before"><h3>Before</h3><p>Unfiltered sample</p>{@render feed(false)}</section>
-    <section class="pane after" aria-label="With rules"><h3>With rules</h3><p role="status">{summary}</p>{@render feed(true)}</section>
+    <section class="pane after" aria-label="With rules"><h3>With rules</h3><p role="status">{comparisonSummary}</p>{@render feed(true)}</section>
   </div>
 </section>
 
