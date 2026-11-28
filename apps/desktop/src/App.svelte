@@ -1333,7 +1333,8 @@
   }
   .preference:hover { text-decoration: underline; text-underline-offset: 3px; }
   .preference input { flex: none; margin: 0; accent-color: var(--accent); cursor: pointer; }
-  .site-grayscale { font-size: 14px; line-height: 20px; min-height: 24px; gap: 8px; }
+  .site-grayscale { padding-inline: 0; line-height: 20px; min-height: 24px; }
+  .site-grayscale input { inline-size: 16px; block-size: 16px; }
   .accessibility-seconds { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
   .accessibility-seconds input { width: 6em; min-height: 36px; padding: 4px 8px; border: 1px solid var(--edge); border-radius: var(--radius-control); background: var(--surface); color: var(--ink); font: inherit; }
   .accessibility-seconds + p { margin-bottom: 8px; }
