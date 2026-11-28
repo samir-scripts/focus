@@ -135,7 +135,7 @@
 <section class:calendar class:planner-open={agendaDay !== undefined} class:dashboard-rule={calendar && !agendaDay} aria-label={agendaDay ? 'Day planner' : undefined} aria-labelledby={agendaDay ? undefined : 'schedules-heading'}>
   <header hidden={agendaDay !== undefined}>
     <h2 id="schedules-heading" tabindex="-1">{calendar ? 'Calendar' : 'Schedules'}</h2>
-    {#if available && !calendar}<button type="button" bind:this={add} onclick={(event) => create(undefined, event.currentTarget)}>New schedule</button>{/if}
+    {#if available && !calendar}<button type="button" class="tactile-action" bind:this={add} onclick={(event) => create(undefined, event.currentTarget)}>New schedule</button>{/if}
   </header>
   {#if calendar}
     <div class="calendar-content">
@@ -161,8 +161,8 @@
             {:else if nextAt === null}<p>This start was missed. Edit the schedule to choose a future time.</p>{/if}
           </div>
           <div class="actions">
-            <button type="button" aria-label={`Edit ${label}`} onclick={(event) => edit(schedule, event.currentTarget)}>Edit</button>
-            <button type="button" aria-label={`Remove ${label}`} disabled={removing === schedule.id} onclick={() => remove(schedule.id)}>Remove</button>
+            <button type="button" class="tactile-action" aria-label={`Edit ${label}`} onclick={(event) => edit(schedule, event.currentTarget)}>Edit</button>
+            <button type="button" class="tactile-action" aria-label={`Remove ${label}`} disabled={removing === schedule.id} onclick={() => remove(schedule.id)}>Remove</button>
           </div>
         </li>
       {/each}
@@ -194,5 +194,4 @@
   li { border-top: 1px solid var(--edge); padding-block: 8px; }
   button { border: 1px solid var(--ink); border-radius: var(--radius-control); background: var(--surface); color: var(--ink); font: inherit; padding: 3px 9px; }
   header button { border-color: var(--accent); color: var(--accent); }
-  button:not(:disabled):hover, button:not(:disabled):active { background: var(--ink); color: var(--surface); }
 </style>

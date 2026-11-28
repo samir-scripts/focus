@@ -45,7 +45,7 @@
         </select>
       </label>
     {/if}
-    {#if eligible.length || busy}<button type="button" disabled={!target || busy || saving} onclick={open}>Open in paired browser</button>{/if}
+    {#if eligible.length || busy}<button type="button" class="tactile-action" disabled={!target || busy || saving} onclick={open}>Open in paired browser</button>{/if}
     <span role="status">{result}</span>
   </div>
 {/if}
@@ -54,8 +54,8 @@
   .paired-action { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   label { display: grid; gap: 4px; min-width: 0; font-size: 13px; }
   select, button { min-height: 36px; max-width: 100%; border: 1px solid var(--edge); border-radius: var(--radius-control); padding-inline: 10px; background: var(--surface); color: var(--ink); font: inherit; }
-  button:not(:disabled):is(:hover, :active) { background: var(--accent); color: var(--on-accent); }
-  :is(button, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button { --tactile-fill: var(--accent); --tactile-ink: var(--on-accent); }
+  select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   [role='status'] { flex-basis: 100%; font-size: 13px; color: var(--muted); }
   [role='status']:empty { display: none; }
 </style>

@@ -17,3 +17,32 @@
   50% { mask-image: url('./assets/ink-rule-c.svg'); -webkit-mask-image: url('./assets/ink-rule-c.svg'); }
   75% { mask-image: url('./assets/ink-rule-b.svg'); -webkit-mask-image: url('./assets/ink-rule-b.svg'); }
 }
+
+/* Opt in ordinary desktop actions; calendar keys and headline links stay separate. */
+.tactile-action {
+  --press-duration: var(--motion-interaction);
+  transition:
+    background-color var(--motion-hover) ease-in-out,
+    color var(--motion-hover) ease-in-out,
+    transform var(--press-duration) var(--ease);
+}
+.tactile-action:not(:disabled, [aria-disabled='true']):is(:hover, :active) {
+  background-color: var(--tactile-fill, var(--ink));
+  color: var(--tactile-ink, var(--surface));
+}
+.tactile-action:not(:disabled, [aria-disabled='true']):active {
+  --press-duration: var(--motion-press);
+  transform: translateY(1px);
+}
+.tactile-action:is(:disabled, [aria-disabled='true']) { color: var(--muted); }
+
+@media (forced-colors: active) {
+  .tactile-action:not(:disabled, [aria-disabled='true']):is(:hover, :active) {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background-color: Highlight;
+    color: HighlightText;
+  }
+  .tactile-action:is(:disabled, [aria-disabled='true']) { color: GrayText; }
+  .tactile-action:focus-visible { outline-color: Highlight; }
+}
