@@ -399,6 +399,28 @@ describe('desktop shell', () => {
     expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Appearance' }));
   });
 
+  it('replaces the detailed Sites identity immediately and keeps LinkedIn neutral', async () => {
+    render(App);
+    await fireEvent.click(screen.getByRole('button', { name: 'Sites' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'LinkedIn' }));
+    expect(screen.getByRole('img', { name: 'LinkedIn neutral monogram' })).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'YouTube' }));
+    expect(screen.queryByRole('img', { name: 'LinkedIn neutral monogram' })).toBeNull();
+    expect(screen.getByRole('img', { name: 'YouTube site mark' }).querySelector('svg')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'YouTube' })).toBeTruthy();
+  });
+
+  it('keeps the selected SVG when an earlier model import settles after navigation', async () => {
+    render(App);
+    screen.getByRole('button', { name: 'Sites' }).click();
+    await Promise.resolve();
+    screen.getByRole('button', { name: 'LinkedIn' }).click();
+    await vi.dynamicImportSettled();
+    expect(screen.getByRole('img', { name: 'LinkedIn neutral monogram' }).querySelector('svg')).toBeTruthy();
+    expect(screen.queryByRole('img', { name: /YouTube (site mark|title model)/ })).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: 'LinkedIn' })).toBeTruthy();
+  });
+
   it('reports disconnected and empty states without presenting active filtering or tracking controls', async () => {
     render(App);
     await fireEvent.click(screen.getByRole('button', { name: 'Sites' }));
@@ -480,14 +502,15 @@ describe('desktop shell', () => {
     expect(screen.getByRole('button', { name: /^Dark palette/ }).textContent).toContain('Graphite & Clay');
   });
 
-  it('removes both impressions when disabled and keeps them off on restart', async () => {
+  it('disables illustrations across pages and keeps them off on restart', async () => {
     const shell = render(App);
     const open = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
     const impression = () => screen.getByRole('main').querySelector('[data-print]');
 
     expect(impression()).not.toBeNull();
     await open('Sites');
-    expect(impression()?.getAttribute('aria-hidden')).toBe('true');
+    expect(impression()).toBeNull();
+    expect(screen.getByRole('img', { name: 'YouTube site mark' })).toBeTruthy();
     await open('Statistics');
     expect(impression()).not.toBeNull();
     expect(screen.getByRole('heading', { name: 'No time recorded' })).toBeTruthy();
@@ -499,6 +522,7 @@ describe('desktop shell', () => {
     expect(impression()).toBeNull();
     await open('Sites');
     expect(impression()).toBeNull();
+    expect(screen.queryByRole('img', { name: 'YouTube title model' })).toBeNull();
 
     shell.unmount();
     render(App);
@@ -507,7 +531,7 @@ describe('desktop shell', () => {
     await fireEvent.click(screen.getByRole('link', { name: 'Appearance' }));
     await fireEvent.click(screen.getByRole('checkbox', { name: 'Print illustrations' }));
     await open('Sites');
-    expect(impression()).not.toBeNull();
+    expect(screen.getByRole('img', { name: 'YouTube site mark' })).toBeTruthy();
   });
 
   it('keeps toner particles paused across restart independently of print illustrations', async () => {

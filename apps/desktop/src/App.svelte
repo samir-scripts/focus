@@ -25,6 +25,11 @@
   import ReadingSetup from './ReadingSetup.svelte';
   import PlannerRetention from './PlannerRetention.svelte';
   import { reading, readingSettingsRecovery, type ReadingSettings } from './reading';
+  import TitleModel from './title-model/TitleModel.svelte';
+  import { siteMarkPixels } from './site-mark-pixels';
+  const loadSiteModel = (id: string) => import('./title-model/site-models').then(
+    ({ siteTitleModel }) => siteTitleModel(id)
+  ).catch(() => undefined);
 
   let {
     browserBridge = isTauri() ? nativeBrowserBridge : null,
@@ -566,13 +571,20 @@
         <h2 id="library-heading">Site Library</h2>
         <ul bind:this={libraryList}>
           {#each sites as entry (entry.id)}
+            {@const pixelMark = siteMarkPixels.get(entry.id)}
             <li>
               <button type="button" aria-label={entry.label} aria-pressed={siteId === entry.id} onclick={(event) => {
                 if (siteId === entry.id) return;
                 revealSite = event.detail > 0;
                 siteId = entry.id;
               }}>
-                <span class="site-mark"><SiteMark id={entry.id} size={20} /></span>
+                <span class="site-mark">
+                  {#if pixelMark}
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d={pixelMark} /></svg>
+                  {:else}
+                    <SiteMark id={entry.id} size={20} sites />
+                  {/if}
+                </span>
                 <span class="library-label">{entry.label}<small>{entry.hostname}</small></span>
               </button>
             </li>
@@ -646,14 +658,26 @@
             <header class="page-heading site-title-row">
               {#key site.id}
                 <div class="site-heading">
-                  <span class="site-mark"><SiteMark id={site.id} size={27} /></span>
+                  <div class="site-title-mark">
+                    {#if appearance.printIllustrations && site.id !== 'linkedin'}
+                      {#await loadSiteModel(site.id) then model}
+                        {#if model}
+                          <div class="site-title-model">
+                            <TitleModel {model} label={`${site.label} ${site.id.startsWith('custom:') ? 'wire globe' : 'title model'}`}
+                              illustrations={appearance.printIllustrations} paused={appearance.tonerPaused}
+                              themeKey={`${appearance.mode}:${appearance.light}:${appearance.dark}`} />
+                          </div>
+                        {/if}
+                      {/await}
+                    {/if}
+                    <span class="site-mark" role="img" aria-label={site.id === 'linkedin' ? 'LinkedIn neutral monogram' : `${site.label} site mark`}>
+                      <SiteMark id={site.id} size={site.id === 'linkedin' ? 42 : 27} sites />
+                    </span>
+                  </div>
                   <h1 class="toner-type" tabindex="-1" bind:this={heading}><span class:reveal={revealPage || revealSite}>{site.label}</span></h1>
                   <p class="host" class:reveal={revealPage || revealSite}>{site.hostname}</p>
                 </div>
               {/key}
-              {#if appearance.printIllustrations}
-                <div class="impression margin"><PrintImpression variant="margin" /></div>
-              {/if}
             </header>
             <section class="details access-row" class:reveal={revealPage}>
               <div>
@@ -1000,6 +1024,7 @@
   li button { width: 100%; min-height: 42px; gap: 12px; }
   li button:focus-visible { outline-offset: -4px; }
   .site-mark { display: grid; place-items: center; flex: none; color: var(--muted); }
+  .library .site-mark { forced-color-adjust: auto; }
   [aria-pressed='true'] .site-mark, .site-heading .site-mark { color: var(--ink); }
   li button:is(:hover, :active) .site-mark { color: var(--on-accent); }
   li button[aria-pressed='true'] {
@@ -1187,15 +1212,31 @@
   .site-heading h1 { font: 800 50px/.98 var(--font-display); --toner-sweep-width: 72px; }
   .site-heading h1 > span { display: block; }
   h1:focus { outline: none; }
-  .site-title-row, .statistics-empty { display: flex; justify-content: space-between; gap: 16px; }
-  .site-title-row { align-items: center; padding-bottom: 12px; }
-  .site-heading { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; min-width: 0; }
+  .statistics-empty { display: flex; justify-content: space-between; gap: 16px; }
+  .site-title-row { padding-bottom: 12px; }
+  .site-heading {
+    display: grid; grid-template-columns: 80px minmax(0, 1fr);
+    grid-template-rows: minmax(62px, auto) auto; align-items: center; column-gap: 12px;
+  }
+  .site-title-mark { position: relative; align-self: start; margin-top: 31px; height: 0; --title-model-size: 74px; }
+  .site-title-mark > * { position: absolute; left: 50%; transform: translate(-50%, -50%); }
+  .site-title-mark {
+    --youtube-red: #e42020; --site-white: #ffffff; --reddit-orange: #f34b16;
+    --camera-body: #c5a086; --camera-trim: #343248; --camera-lens: #254c7f;
+    --camera-base: #e8d9b9; --camera-rim: #6395ab; --camera-detail: #c34a49;
+    --facebook-blue: #1877f2; --whatsapp-green: #25b967;
+    --google-blue: #4285f4; --google-red: #ea4335; --google-yellow: #fbbc05; --google-green: #34a853;
+  }
+  .site-title-model:has(:global([data-title-rendered])) + .site-mark { display: none; }
+  @media (forced-colors: active) {
+    .site-title-model { display: none; }
+    .site-title-mark .site-mark { display: grid; color: CanvasText; }
+  }
   .impression { pointer-events: none; }
-  .margin { flex: none; align-self: end; }
   .sheet { width: 192px; max-width: 100%; }
   h2, legend { font-size: 15px; font-weight: 700; }
   p { margin-top: 4px; font-size: 15px; color: var(--muted); overflow-wrap: anywhere; }
-  .host { grid-column: 2; margin-top: 2px; font-family: var(--font-code); font-size: 14px; letter-spacing: .03em; }
+  .host { grid-column: 2; margin-top: -3px; font-family: var(--font-code); font-size: 14px; letter-spacing: .03em; }
   .details, fieldset { margin-top: 16px; }
   .access-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .connection { display: flex; align-items: center; gap: 6px; }
@@ -1329,7 +1370,8 @@
     main { padding: 16px; }
     .site-heading h1 { font-size: 42px; }
     li button { gap: 8px; padding-inline: 8px; }
-    .impression.margin { display: none; }
+    .site-heading { grid-template-columns: 60px minmax(0, 1fr); grid-template-rows: minmax(48px, auto) auto; column-gap: 8px; }
+    .site-title-mark { margin-top: 24px; --title-model-size: 56px; }
     .statistics-empty { flex-direction: column; }
   }
 
