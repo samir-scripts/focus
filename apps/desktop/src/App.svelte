@@ -983,6 +983,7 @@
   }
   .nav-items button:first-child { width: var(--sites-target); font-weight: 700; }
   nav button:focus-visible { outline-offset: -2px; }
+  nav .brand:focus-visible { outline-offset: -3px; }
   .nav-items::after {
     content: '';
     position: absolute;
@@ -1006,7 +1007,7 @@
     font-weight: 700;
   }
 
-  button:is(:hover, :active), nav button[aria-current]:is(:hover, :active), .appearances label:is(:hover, :active) {
+  button:not(:disabled, [aria-disabled='true']):is(:hover, :active), .appearances label:is(:hover, :active) {
     background: var(--accent);
     color: var(--on-accent);
   }
@@ -1084,9 +1085,13 @@
     background: var(--surface);
     color: var(--ink);
   }
-  .dashboard :global(button.dashboard-control:is(:hover, :active)) {
-    background: var(--ink);
-    color: var(--surface);
+  @media (forced-colors: active) {
+    .dashboard :global(button.dashboard-control:is(:hover, :active)) {
+      forced-color-adjust: none;
+      background: Highlight;
+      border-color: Highlight;
+      color: HighlightText;
+    }
   }
   @media (forced-colors: none) {
     .dashboard :global(button.dashboard-control) {
@@ -1098,6 +1103,7 @@
     }
     .dashboard :global(button.dashboard-control:is(:hover, :active)) {
       --button-fill: var(--ink);
+      color: var(--surface);
       background: transparent;
     }
     .dashboard :global(button.dashboard-control)::before,
@@ -1121,7 +1127,11 @@
       );
     }
     .dashboard :global(button.dashboard-control)::before { inset: -1px; background: var(--ink); }
-    .dashboard :global(button.dashboard-control)::after { inset: 0; background: var(--button-fill); }
+    .dashboard :global(button.dashboard-control)::after {
+      inset: 0;
+      background: var(--button-fill);
+      transition: background-color var(--motion-hover) ease-in-out;
+    }
   }
   .typewriter-still { image-rendering: pixelated; }
   @media (max-width: 635px) {
@@ -1204,8 +1214,8 @@
     border-radius: var(--radius-control); background: var(--surface); color: var(--ink); font-size: 12px;
   }
   .connection span { width: 5px; height: 5px; flex: none; border-radius: 50%; background: var(--secondary); }
-  .outline { min-height: 36px; border: 1px solid var(--edge); border-radius: var(--radius-control); padding-inline: 10px; }
-  .outline:not(:hover, :active) { background: var(--surface); }
+  .outline { min-height: 36px; border: 1px solid var(--edge); border-radius: var(--radius-control); padding-inline: 10px; background: var(--surface); }
+  button:disabled { color: var(--muted); cursor: default; }
   fieldset { border: 0; padding: 0; min-width: 0; }
   legend { padding: 0; margin-bottom: 8px; }
   .appearances { position: relative; display: flex; width: fit-content; max-width: 100%; }
@@ -1330,14 +1340,16 @@
 
   @media (forced-colors: active) {
     .impression { display: none; }
-    button:is(:hover, :active), .appearances label:is(:hover, :active) {
+    button:not(:disabled, [aria-disabled='true']):is(:hover, :active), .appearances label:is(:hover, :active) {
       forced-color-adjust: none;
       background: Highlight;
       color: HighlightText;
     }
     li button:is(:hover, :active) .site-mark { color: inherit; transition: none; }
-    button:is(:hover, :active):focus-visible { outline-color: Highlight; }
-    nav button:is(:hover, :active):focus-visible, li button:is(:hover, :active):focus-visible {
+    button:is(:disabled, [aria-disabled='true']) { color: GrayText; }
+    button:focus-visible { outline-color: Highlight; }
+    nav button:is(:hover, :active):focus-visible, li button:is(:hover, :active):focus-visible,
+    .palette-trigger:is(:hover, :active):focus-visible, .palette-option:is(:hover, :active):focus-visible {
       outline-color: HighlightText;
     }
     li button[aria-pressed='true'], li button[aria-pressed='true']:is(:hover, :active) {
@@ -1370,7 +1382,7 @@
       }
     }
   }
-  button:active, .appearances label:active {
+  button:not(:disabled, [aria-disabled='true']):active, .appearances label:active {
     --press-duration: var(--motion-press);
     transform: translateY(1px);
   }

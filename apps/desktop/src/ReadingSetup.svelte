@@ -42,7 +42,7 @@
   {#if settings.page}<p>Only these feeds appear on Home. Your Glance page manages its own feeds.</p>{/if}
   <form onsubmit={add}>
     <label>RSS or Atom URL <input type="url" bind:value={url} required autocomplete="off" /></label>
-    <button type="submit" disabled={pending}>Add feed</button>
+    <button type="submit" class="tactile-action" disabled={pending}>Add feed</button>
   </form>
   <ul>
     {#each settings.feeds as feed (feed.url)}
@@ -54,12 +54,12 @@
             if (await apply({ ...settings, feeds: settings.feeds.map(item => item.url === feed.url ? { ...item, name } : item) })) editUrl = undefined;
           }}>
             <label>Subscription name <input bind:value={name} maxlength="100" /></label>
-            <button type="submit" disabled={pending}>Save name</button>
-            <button type="button" onclick={() => editUrl = undefined}>Cancel</button>
+            <button type="submit" class="tactile-action" disabled={pending}>Save name</button>
+            <button type="button" class="tactile-action" onclick={() => editUrl = undefined}>Cancel</button>
           </form>
         {:else}
-          <button type="button" onclick={() => { editUrl = feed.url; name = feed.name; }}>Rename</button>
-          <button type="button" disabled={pending} onclick={() => {
+          <button type="button" class="tactile-action" onclick={() => { editUrl = feed.url; name = feed.name; }}>Rename</button>
+          <button type="button" class="tactile-action" disabled={pending} onclick={() => {
             const feeds = settings.feeds.filter(item => item.url !== feed.url);
             void apply({ ...settings, feeds, enabled: settings.enabled && (feeds.length > 0 || settings.page !== null) });
           }}>Remove</button>
@@ -73,11 +73,11 @@
   <h2 id="reading-page">Existing Glance page</h2>
   {#if settings.page}
     <p>Connected to {settings.page}</p>
-    <button type="button" disabled={pending} onclick={() => apply({ ...settings, page: null, enabled: settings.enabled && settings.feeds.length > 0 })}>Disconnect page</button>
+    <button type="button" class="tactile-action" disabled={pending} onclick={() => apply({ ...settings, page: null, enabled: settings.enabled && settings.feeds.length > 0 })}>Disconnect page</button>
   {/if}
   <form onsubmit={connect}>
     <label>Glance page URL <input type="url" bind:value={page} required autocomplete="off" /></label>
-    <button type="submit" disabled={pending}>{settings.page ? 'Change page' : 'Connect page'}</button>
+    <button type="submit" class="tactile-action" disabled={pending}>{settings.page ? 'Change page' : 'Connect page'}</button>
   </form>
 </section>
 {#if error}<p role="alert">{error}</p>{/if}
@@ -89,6 +89,5 @@
   form label, li div { min-width: 0; overflow-wrap: anywhere; }
   input:not([type='checkbox']) { display: block; width: min(23rem, 75vw); padding: 5px; border: 1px solid var(--edge); background: var(--surface); color: var(--ink); font: inherit; }
   button { border: 1px solid var(--ink); border-radius: var(--radius-control); background: var(--surface); color: var(--ink); padding: 5px 9px; font: inherit; }
-  button:not(:disabled):hover { background: var(--ink); color: var(--surface); }
   ul { padding: 0; }
 </style>

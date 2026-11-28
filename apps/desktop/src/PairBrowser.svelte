@@ -18,8 +18,8 @@
     <label>Profile label <input bind:value={label} maxlength="48" required /></label>
     {#if error}<p role="alert">{error}</p>{/if}
     <div class="actions">
-      <button type="button" disabled={busy} onclick={() => decide(request.id, false, null)}>Decline</button>
-      <button type="submit" disabled={busy || !label.trim()}>Connect</button>
+      <button type="button" class="tactile-action" disabled={busy} onclick={() => decide(request.id, false, null)}>Decline</button>
+      <button type="submit" class="tactile-action" disabled={busy || !label.trim()}>Connect</button>
     </div>
   </form>
 </dialog>
@@ -40,7 +40,7 @@
       mask: url('./assets/ink-rule.svg') repeat left center / 223px 2px;
     }
   }
-  button:enabled:hover { background: var(--ink); color: var(--canvas); cursor: pointer; }
-  input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  button { --tactile-ink: var(--canvas); }
+  button:enabled:hover { cursor: pointer; }
   .actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; }
 </style>
