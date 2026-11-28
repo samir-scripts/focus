@@ -406,8 +406,19 @@ describe('desktop shell', () => {
     expect(screen.getByRole('img', { name: 'LinkedIn neutral monogram' })).toBeTruthy();
     await fireEvent.click(screen.getByRole('button', { name: 'YouTube' }));
     expect(screen.queryByRole('img', { name: 'LinkedIn neutral monogram' })).toBeNull();
-    expect(screen.getByRole('img', { name: 'YouTube title model' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'YouTube site mark' }).querySelector('svg')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1, name: 'YouTube' })).toBeTruthy();
+  });
+
+  it('keeps the selected SVG when an earlier model import settles after navigation', async () => {
+    render(App);
+    screen.getByRole('button', { name: 'Sites' }).click();
+    await Promise.resolve();
+    screen.getByRole('button', { name: 'LinkedIn' }).click();
+    await vi.dynamicImportSettled();
+    expect(screen.getByRole('img', { name: 'LinkedIn neutral monogram' }).querySelector('svg')).toBeTruthy();
+    expect(screen.queryByRole('img', { name: /YouTube (site mark|title model)/ })).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: 'LinkedIn' })).toBeTruthy();
   });
 
   it('reports disconnected and empty states without presenting active filtering or tracking controls', async () => {
@@ -499,7 +510,7 @@ describe('desktop shell', () => {
     expect(impression()).not.toBeNull();
     await open('Sites');
     expect(impression()).toBeNull();
-    expect(screen.getByRole('img', { name: 'YouTube title model' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'YouTube site mark' })).toBeTruthy();
     await open('Statistics');
     expect(impression()).not.toBeNull();
     expect(screen.getByRole('heading', { name: 'No time recorded' })).toBeTruthy();
@@ -520,7 +531,7 @@ describe('desktop shell', () => {
     await fireEvent.click(screen.getByRole('link', { name: 'Appearance' }));
     await fireEvent.click(screen.getByRole('checkbox', { name: 'Print illustrations' }));
     await open('Sites');
-    expect(screen.getByRole('img', { name: 'YouTube title model' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'YouTube site mark' })).toBeTruthy();
   });
 
   it('keeps toner particles paused across restart independently of print illustrations', async () => {

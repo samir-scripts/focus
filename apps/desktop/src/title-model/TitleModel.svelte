@@ -17,6 +17,7 @@
   let canvas: HTMLCanvasElement;
   let still: HTMLCanvasElement;
   let live = $state(false);
+  let rested = $state(false);
   let forced = $state(false);
   let update: (() => void) | undefined;
   const instructions = $props.id();
@@ -31,6 +32,7 @@
     if (typeof matchMedia !== 'function' || typeof IntersectionObserver === 'undefined') return;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const colors = matchMedia('(forced-colors: active)');
+    if (typeof reduced.addEventListener !== 'function') return;
     const appearance = matchMedia('(prefers-color-scheme: dark)');
     const listeners = new AbortController();
     const { signal } = listeners;
@@ -45,7 +47,16 @@
     function paint(now: number) {
       const { yaw, pitch, bob } = motion.pose(now);
       if (yaw !== lastYaw || pitch !== lastPitch) {
-        renderer?.draw(yaw, pitch);
+        if (renderer) {
+          try {
+            renderer.draw(yaw, pitch);
+            live = true;
+          } catch {
+            useRest();
+            sync();
+            return;
+          }
+        }
         lastYaw = yaw;
         lastPitch = pitch;
       }
@@ -88,14 +99,29 @@
       if (visible && renderer) paint(now);
     }
 
+    function useRest() {
+      renderer?.destroy();
+      renderer = undefined;
+      live = available = false;
+      release();
+      try {
+        rested = drawRest(still, model.mesh, titleInks(slot, model.materials));
+      } catch {
+        rested = false;
+      }
+    }
+
     function refresh() {
       forced = colors.matches;
       if (!illustrations || forced || document.hidden || !inView) release();
       if (illustrations && !forced && !document.hidden && inView) {
         if (available && !renderer) {
-          renderer = createTitleRenderer(canvas, model);
+          try {
+            renderer = createTitleRenderer(canvas, model);
+          } catch {
+            renderer = undefined;
+          }
           available = !!renderer;
-          live = available;
           theme = '';
         }
         const inks = titleInks(slot, model.materials);
@@ -103,8 +129,12 @@
         if (next !== theme) {
           theme = next;
           lastYaw = NaN;
-          if (renderer) renderer.theme(inks);
-          else drawRest(still, model.mesh, inks);
+          try {
+            if (renderer) renderer.theme(inks);
+            else rested = drawRest(still, model.mesh, inks);
+          } catch {
+            useRest();
+          }
         }
       }
       sync();
@@ -119,11 +149,7 @@
     document.addEventListener('visibilitychange', refresh, { signal });
     canvas.addEventListener('webglcontextlost', event => {
       event.preventDefault();
-      renderer?.destroy();
-      renderer = undefined;
-      live = available = false;
-      theme = '';
-      release();
+      useRest();
       refresh();
     }, { signal });
     canvas.addEventListener('webglcontextrestored', () => {
@@ -184,8 +210,9 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (Only the live application role participates in keyboard navigation.) -->
-<div bind:this={slot} class="model" class:live class:concealed={!illustrations || forced}
-  role={live ? 'application' : 'img'} aria-label={label} aria-hidden={!illustrations || forced}
+<div bind:this={slot} class="model" class:live class:concealed={!illustrations || forced || (!live && !rested)}
+  data-title-rendered={illustrations && !forced && (live || rested) ? '' : undefined}
+  role={live ? 'application' : 'img'} aria-label={label} aria-hidden={!illustrations || forced || (!live && !rested)}
   aria-describedby={live ? instructions : undefined} tabindex={live && illustrations && !forced ? 0 : undefined}>
   <canvas bind:this={canvas} width="56" height="56" hidden={!live} aria-hidden="true"></canvas>
   <canvas bind:this={still} width="56" height="56" hidden={live} aria-hidden="true"></canvas>

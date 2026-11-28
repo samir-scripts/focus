@@ -30,6 +30,8 @@ export function titleInks(element: HTMLElement, materials: TitleMesh['materials'
   const light = rgb(style.colorScheme === 'dark' ? '--ink' : '--surface');
   return materials.flatMap(name => {
     const base = rgb(name);
+    // Keep white logo fills opaque and recognizably white on dark paper.
+    if (name === '--site-white') return [218, 228, 238, 248, 255].map((v): Color => [v, v, v]);
     return [mix(paper, base, .15), mix(paper, base, .43), mix(base, paper, .14), base, mix(base, light, .40)];
   });
 }
@@ -37,7 +39,7 @@ export function titleInks(element: HTMLElement, materials: TitleMesh['materials'
 // A single software-rendered rest frame when there is no WebGL context.
 export function drawRest(canvas: HTMLCanvasElement, mesh: Float32Array, inks: Color[]) {
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx) return false;
   const fit = meshFit(mesh);
   const image = ctx.createImageData(size, size);
   const depth = new Float32Array(size * size).fill(-Infinity);
@@ -73,6 +75,7 @@ export function drawRest(canvas: HTMLCanvasElement, mesh: Float32Array, inks: Co
     }
   }
   ctx.putImageData(image, 0, 0);
+  return true;
 }
 
 export function createTitleRenderer(canvas: HTMLCanvasElement, { mesh, materials }: TitleMesh) {
@@ -83,6 +86,7 @@ export function createTitleRenderer(canvas: HTMLCanvasElement, { mesh, materials
   const vao = gl.createVertexArray();
   const vertex = gl.createShader(gl.VERTEX_SHADER);
   const fragment = gl.createShader(gl.FRAGMENT_SHADER);
+  let ready = false;
   try {
     if (!program || !buffer || !vao || !vertex || !fragment) return;
     gl.shaderSource(vertex, `#version 300 es
@@ -129,12 +133,19 @@ export function createTitleRenderer(canvas: HTMLCanvasElement, { mesh, materials
     gl.depthFunc(gl.LEQUAL);
     const orbit = gl.getUniformLocation(program, 'orbit');
     const color = gl.getUniformLocation(program, 'inks[0]');
+    if (!orbit || !color || gl.getError() !== gl.NO_ERROR) return;
+    ready = true;
+    let firstDraw = true;
     return {
       theme(inks: Color[]) { gl.uniform3fv(color, inks.flat().map(channel => channel / 255)); },
       draw(yaw: number, pitch: number) {
         gl.uniform4f(orbit, Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch));
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.drawArrays(gl.TRIANGLES, 0, mesh.length / 4);
+        if (firstDraw) {
+          firstDraw = false;
+          if (gl.getError() !== gl.NO_ERROR) throw new Error('Title model draw failed');
+        }
       },
       destroy() {
         gl.bindVertexArray(null);
@@ -148,7 +159,7 @@ export function createTitleRenderer(canvas: HTMLCanvasElement, { mesh, materials
   } finally {
     gl.deleteShader(vertex);
     gl.deleteShader(fragment);
-    if (!program || !gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    if (!ready) {
       gl.deleteVertexArray(vao);
       gl.deleteBuffer(buffer);
       gl.deleteProgram(program);
