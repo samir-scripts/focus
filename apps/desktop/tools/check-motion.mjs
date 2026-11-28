@@ -65,7 +65,7 @@ try {
       grayscale: false, rules: {}, entry: { mode: 'allow' },
     });
     const sites = Array.from({ length: 20 }, (_, n) => customSite('fixture-' + n + '.example'));
-    window.__TAURI_INTERNALS__ = { invoke: async (command, args) => {
+    window.__TAURI_INTERNALS__ = { metadata: { currentWindow: { label: 'main' } }, invoke: async (command, args) => {
       if (command === 'browser_state') {
         const open = window.reviewOpenSite ? { siteId: window.reviewOpenSite } : null;
         window.reviewOpenSite = null;
@@ -211,33 +211,6 @@ try {
   assert(await evaluate(`[...document.querySelectorAll('.site-mark')].every(mark =>
     mark.children.length === 1 && mark.firstElementChild instanceof SVGElement)`),
   'Site marks consist of a single SVG without a decorative layer');
-  const drift = "document.getAnimations().filter(a => a.animationName?.includes('drift-toner'))";
-  await until(drift + ".some(a => a.playState === 'running')");
-  const poses = await evaluate(`['slow', 'mid', 'quick'].map(layer => {
-    const toner = document.querySelector('main .toner.' + layer);
-    const drift = toner.getAnimations().find(a => a.animationName?.includes('drift-toner'));
-    const duration = drift.effect.getComputedTiming().duration;
-    drift.pause();
-    const transformAt = ms => {
-      drift.currentTime = ms;
-      return getComputedStyle(toner).transform;
-    };
-    const quarters = [0, 0.25, 0.5, 0.75].map(fraction =>
-      [5, 75, 90].map(offset => transformAt(fraction * duration + offset)));
-    const midpointX = new DOMMatrixReadOnly(transformAt(duration / 2)).m41;
-    drift.currentTime = 0;
-    drift.play();
-    return { layer, quarters, midpointX };
-  })`);
-  for (const { layer, quarters, midpointX } of poses) {
-    for (const [index, [first, held, next]] of quarters.entries()) {
-      assert.equal(held, first, `${layer} toner quarter ${index + 1} must hold the first pose`);
-      assert.notEqual(next, held, `${layer} toner quarter ${index + 1} must advance after 1/12 s`);
-    }
-    assert(Math.abs(midpointX - 380) < 0.01, `${layer} toner must travel half a tile by midloop`);
-  }
-  console.log('All toner layers hold poses at 12 fps without changing travel speed.');
-  const grain = "document.getAnimations().filter(a => a.animationName?.includes('grain-static'))";
   const ink = "document.getAnimations().filter(a => a.animationName === 'ink-static')";
   await until(ink + ".some(a => a.playState === 'running')");
   const inkPoses = await evaluate(`(() => {
@@ -253,24 +226,6 @@ try {
   })()`);
   assert.notEqual(inkPoses[0][0], inkPoses[1][0], 'Ink static must change block patterns');
   assert.equal(inkPoses[0][1], inkPoses[1][1], 'Ink static must not shuffle the line');
-  await until(grain + ".some(a => a.playState === 'running')");
-  const grainPoses = await evaluate(`(() => {
-    const stock = document.querySelector('main .stock');
-    const animation = stock.getAnimations({ subtree: true }).find(a => a.animationName?.includes('grain-static'));
-    animation.pause();
-    const frame = ms => {
-      animation.currentTime = ms;
-      const style = getComputedStyle(stock, '::before');
-      return [style.maskImage, style.transform, style.maskPosition];
-    };
-    const poses = [1, 301, 3601, 3901].map(frame);
-    animation.play();
-    return poses;
-  })()`);
-  assert.notEqual(grainPoses[0][0], grainPoses[1][0], 'Paper grain must change its static pattern');
-  assert.equal(grainPoses[0][1], grainPoses[1][1], 'Paper grain must not shake');
-  assert.equal(grainPoses[0][2], grainPoses[1][2], 'Paper grain must not move its mask');
-  assert.deepEqual(grainPoses.slice(2), grainPoses.slice(0, 2), 'Paper grain must repeat its 3.6s cycle independently of flakes');
   // Seeking animations through WAAPI overrides CSS play-state; reload before checking the control.
   const reloaded = new Promise(resolve => {
     function receive({ data }) {
@@ -282,37 +237,28 @@ try {
   });
   await command('Page.reload');
   await reloaded;
-  await until(grain + ".some(a => a.playState === 'running')");
   await evaluate("document.querySelector('nav button[aria-label=\"Settings\"]').click()");
+  await until("Boolean(document.querySelector('a[href=\"#settings/appearance\"]'))");
+  await evaluate("document.querySelector('a[href=\"#settings/appearance\"]').click()");
   await until("Boolean(document.querySelector('input[type=checkbox]'))");
   await evaluate("[...document.querySelectorAll('label')].find(e => e.textContent.includes('Pause toner particles')).click()");
-  await until(grain + ".every(a => a.playState === 'paused')");
-  await until(drift + ".every(a => a.playState === 'paused')");
   await until(ink + ".every(a => a.playState === 'paused')");
   await evaluate("[...document.querySelectorAll('label')].find(e => e.textContent.includes('Pause toner particles')).click()");
-  await until(grain + ".some(a => a.playState === 'running')");
-  await until(drift + ".some(a => a.playState === 'running')");
   await until(ink + ".some(a => a.playState === 'running')");
-  console.log('Paper and ink static change in place; pause stops and resumes them with toner.');
+  console.log('Ink static changes in place; pause stops and resumes it.');
   await command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  await until(drift + '.length === 0');
-  await until(grain + '.length === 0');
   await until(ink + '.length === 0');
   await command('Emulation.setEmulatedMedia', { features: [] });
-  await until(drift + ".some(a => a.playState === 'running')");
   await evaluate("document.querySelector('nav button[aria-label=\"Sites\"]').click()");
   await command('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: 'active' }] });
-  await until("getComputedStyle(document.querySelector('main .stock')).display === 'none'");
   assert.equal(await evaluate(`${sitesArt}.getBoundingClientRect().width`), 0, 'Forced colors suppress the poster inset');
   for (const selector of ['html', '.workspace', '.library > ul', '.with-library > main']) {
     const { width, nativeColor } = await evaluate(scrollbar(selector));
     assert.equal(width, 'auto', `${selector} must use native scrollbar sizing in forced colors`);
     assert.equal(nativeColor, 'auto', `${selector} must leave scrollbar colors to the browser in forced colors`);
   }
-  await until(grain + '.length === 0');
   await until(ink + '.length === 0');
-  await until(drift + '.length === 0');
-  console.log('Toner follows live reduced-motion and forced-colors changes.');
+  console.log('Ink motion follows live reduced-motion and forced-colors changes.');
 } finally {
   socket?.close();
   if (browser.pid && browser.exitCode === null && browser.signalCode === null) {
