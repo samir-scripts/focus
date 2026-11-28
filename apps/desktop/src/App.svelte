@@ -4,7 +4,6 @@
   import TypewriterMark from '@focus/ui/TypewriterMark.svelte';
   import { invoke, isTauri } from '@tauri-apps/api/core';
   import { palettes, readAppearance, saveAppearance, type Mode, type Palette, type PaletteMode } from './appearance';
-  import PaperStock from './PaperStock.svelte';
   import PrintImpression from './PrintImpression.svelte';
   import { sites as curatedSites } from './sites';
   import BrowserSettings from './BrowserSettings.svelte';
@@ -71,7 +70,6 @@
   }
   let category = $state<Category | null>(settingsRoute() ?? null);
   let page = $state<Page>(settingsRoute() === undefined ? 'Home' : 'Settings');
-  let showStock = $derived(!sessionsWindow && (page === 'Sites' || page === 'Statistics'));
   let launchPending = $state(false);
   let launchOutcome = $state<GraceOutcome>();
   let sessionsError = $state(false);
@@ -505,7 +503,6 @@
 <div class="shell" class:toner-paused={appearance.tonerPaused || windowHidden}>
   {#if !sessionsWindow}
   <header class="toolbar" class:native-mac={nativeMacToolbar}>
-    {#if showStock}<PaperStock />{/if}
     <nav aria-label="Main" class:move-indicator={revealPage} data-page={page}>
       <button type="button" class="brand" aria-label="Home" title="Home" bind:this={mark}
         aria-haspopup="menu" aria-expanded={quickOpen} onpointerdown={pressMark} ondragstart={cancelHold}
@@ -566,7 +563,6 @@
   <div class="workspace" class:with-library={page === 'Sites'}>
     {#if page === 'Sites'}
       <section class="library" aria-labelledby="library-heading">
-        <PaperStock particles />
         <h2 id="library-heading">Site Library</h2>
         <ul bind:this={libraryList}>
           {#each sites as entry (entry.id)}
@@ -604,7 +600,6 @@
     {/if}
 
     <main class:home={page === 'Home'}>
-      {#if showStock}<PaperStock particles />{/if}
       {#if browserError || actionError}
         <p class="browser-error" role="alert">{browserError || actionError}</p>
       {/if}
@@ -895,7 +890,6 @@
   .toner-paused { --toner-play-state: paused; }
 
   .toolbar, .library, main { isolation: isolate; position: relative; }
-  .toolbar, .library { --grain-opacity: var(--grain-rail); }
 
   .toolbar {
     --home-target: 124px;
@@ -1026,7 +1020,7 @@
   }
   li button[aria-pressed='true']:focus-visible { outline-color: var(--accent); }
 
-  .library { display: flex; flex-direction: column; padding-block: 16px; border-inline-end: 1px solid var(--divider); background: var(--rail); --toner-origin: -117px -48px; }
+  .library { display: flex; flex-direction: column; padding-block: 16px; border-inline-end: 1px solid var(--divider); background: var(--rail); }
   .library h2 { margin: 0; padding: 0 14px 4px; font-size: 15px; color: var(--ink); }
   .library-label { display: grid; min-width: 0; overflow-wrap: anywhere; }
   .library-label small { font-size: 12px; font-weight: 400; }
@@ -1038,7 +1032,7 @@
   .designate div { display: flex; flex-wrap: wrap; gap: 6px; }
 
   main { flex: 1; padding: 24px; min-width: 0; background: var(--canvas); }
-  /* Print is visible on open stock, not through copy, browser data or controls. */
+  /* Keep page content on the solid canvas. */
   .page, .browser-error { background: var(--canvas); }
   .page { max-width: 760px; }
   .page:not([hidden]) { display: flow-root; }
