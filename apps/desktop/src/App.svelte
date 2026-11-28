@@ -492,12 +492,15 @@
   }
   function outsideQuick(event: PointerEvent) {
     if (!mark?.contains(event.target as Node) && !quickMenu?.contains(event.target as Node)) quickOpen = false;
+    if (!(event.target instanceof Element) || !event.target.closest('.rule-scope')) showRuleScope = false;
   }
 </script>
 
 <svelte:document onvisibilitychange={() => windowHidden = document.hidden} />
 <svelte:window onhashchange={followSettingsHash} onpointerdown={outsideQuick} onpointerup={cancelHold}
-  onpointermove={moveMark} onpointercancel={cancelHold} onblur={() => { cancelHold(); quickOpen = false; }} />
+  onpointermove={moveMark} onpointercancel={cancelHold}
+  onkeydown={(event) => { if (event.key === 'Escape') showRuleScope = false; }}
+  onblur={() => { cancelHold(); quickOpen = false; showRuleScope = false; }} />
 
 {#if pendingPair}
   {#key pendingPair.id}
@@ -681,7 +684,6 @@
             </header>
             <section class="details access-row" class:reveal={revealPage}>
               <div>
-                <h2>Browser access</h2>
                 {#if browserState?.profiles.length}
                   {#each browserState.profiles as profile (profile.id)}
                     {@const access = siteAccess(profile, site, browserState.revision, currentPolicy?.entry)}
@@ -701,23 +703,24 @@
             {/if}
             {#if browserState && (currentPolicy || feedRules)}
               <section class="details rule-row">
-                {#if feedRules && 'navigationMode' in feedRules}
-                  <div class="rule-heading">
-                    <h2>Content rules</h2>
-                    <button type="button" class="rule-info" aria-label="Where content rules apply"
-                      aria-expanded={showRuleScope} aria-controls="rule-scope" aria-describedby="rule-scope"
-                      onfocus={() => { showRuleScope = true; }} onblur={() => { showRuleScope = false; }}
-                      onpointerenter={() => { showRuleScope = true; }} onpointerleave={(event) => {
-                        if (document.activeElement !== event.currentTarget) showRuleScope = false;
-                      }}
-                      onclick={() => { showRuleScope = true; }}
-                      onkeydown={(event) => { if (event.key === 'Escape') showRuleScope = false; }}>i</button>
-                    <span id="rule-scope" role="tooltip" hidden={!showRuleScope}>Rules apply in browser profiles with access to the exact site address.</span>
-                  </div>
-                {:else}<h2>Content rules</h2>{/if}
+                <div class="rule-heading">
+                  <h2>Content rules</h2>
+                  {#key site.id}
+                    <span class="rule-scope" role="group" aria-label="Rule scope" onpointerleave={(event) => {
+                      if (!event.currentTarget.contains(document.activeElement)) showRuleScope = false;
+                    }}>
+                      <button type="button" class="rule-info" aria-label="Where content rules apply"
+                        aria-expanded={showRuleScope} aria-controls="rule-scope" aria-describedby="rule-scope"
+                        onfocus={() => { showRuleScope = true; }} onblur={() => { showRuleScope = false; }}
+                        onpointerenter={(event) => { if (event.pointerType !== 'touch') showRuleScope = true; }}
+                        onclick={() => { showRuleScope = true; }}><span aria-hidden="true">i</span></button>
+                      <span id="rule-scope" role="tooltip" hidden={!showRuleScope}>Rules apply in browser profiles with access to the exact site address.</span>
+                    </span>
+                  {/key}
+                </div>
                 {#if currentPolicy}
                   {@const policy = currentPolicy}
-                  <label class="preference">
+                  <label class="preference site-grayscale">
                     <input type="checkbox" checked={policy.grayscale} disabled={editingRule} onchange={(event) => {
                       const enabled = event.currentTarget.checked;
                       event.currentTarget.checked = policy.grayscale;
@@ -732,14 +735,13 @@
                     <FeedRuleChoices rules={feedRules} busy={editingRule} save={saveFeed} />
                   {/key}
                 {/if}
-                {#if !feedRules || !('navigationMode' in feedRules)}<p>Rules apply only in browser profiles with access to the exact address.</p>{/if}
               </section>
             {/if}
             {#if browserState && feedRules && feedRules.site !== 'tiktok'}
               {#if feedRules.site === 'instagram'}
                 <InstagramFeedPreview rules={feedRules} grayscale={currentPolicy?.grayscale === true} />
               {:else}
-                <FeedPreview rules={feedRules} pulse={feedPulse} />
+                <FeedPreview rules={feedRules} pulse={feedPulse} grayscale={currentPolicy?.grayscale === true} />
               {/if}
             {/if}
             {#if browserState && browserBridge && feedRules && feedRules.site !== 'tiktok'}
@@ -1238,23 +1240,35 @@
   p { margin-top: 4px; font-size: 15px; color: var(--muted); overflow-wrap: anywhere; }
   .host { grid-column: 2; margin-top: -3px; font-family: var(--font-code); font-size: 14px; letter-spacing: .03em; }
   .details, fieldset { margin-top: 16px; }
-  .access-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .access-row { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; }
   .connection { display: flex; align-items: center; gap: 6px; }
   .origins { font-family: var(--font-code); font-size: 13px; }
   .browser-error { position: relative; color: var(--error); }
   .rule-row { border-block-start: 1px solid var(--divider); padding-block-start: 12px; }
-  .rule-heading { position: relative; display: flex; align-items: center; gap: 8px; }
+  .rule-heading { position: relative; display: flex; align-items: center; gap: 4px; }
   .rule-info {
-    display: inline-grid; place-items: center; width: 22px; height: 22px;
-    border: 1px solid var(--edge); border-radius: 50%; padding: 0; font: inherit; line-height: 1;
+    display: grid; place-items: center; inline-size: 28px; block-size: 28px;
+    padding: 0; background: transparent; font: inherit; line-height: 1;
   }
-  .rule-info:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .rule-info span {
+    display: grid; place-items: center; inline-size: 16px; block-size: 16px;
+    border: 1px solid currentColor; border-radius: 50%; font-size: 12px;
+  }
+  .rule-info:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  @media (forced-colors: active) {
+    .rule-info { forced-color-adjust: none; color: CanvasText; }
+    .rule-info:not(:disabled):is(:hover, :active) { background: Highlight; color: HighlightText; }
+    .rule-info:focus-visible { outline-color: Highlight; }
+  }
   .rule-heading [role='tooltip'] {
-    position: absolute; z-index: 2; inset-block-start: 100%; inset-inline-start: 0;
+    /* Overlap the trigger edge so hit-test rounding cannot break hover. */
+    position: absolute; z-index: 2; inset-block-start: calc(100% - 1px); inset-inline-start: 0; box-sizing: border-box;
     max-width: min(32ch, 100%); padding: 6px 8px; border: 1px solid var(--edge);
     border-radius: var(--radius-control); background: var(--surface); color: var(--ink); font-size: 12px;
   }
   .connection span { width: 5px; height: 5px; flex: none; border-radius: 50%; background: var(--secondary); }
+  .access-row p { font-size: 13px; margin-block: 0; }
+  .access-row .outline { min-height: 30px; }
   .outline { min-height: 36px; border: 1px solid var(--edge); border-radius: var(--radius-control); padding-inline: 10px; background: var(--surface); }
   button:disabled { color: var(--muted); cursor: default; }
   fieldset { border: 0; padding: 0; min-width: 0; }
@@ -1325,6 +1339,8 @@
   }
   .preference:hover { text-decoration: underline; text-underline-offset: 3px; }
   .preference input { flex: none; margin: 0; accent-color: var(--accent); cursor: pointer; }
+  .site-grayscale { padding-inline: 0; line-height: 20px; min-height: 24px; }
+  .site-grayscale input { inline-size: 16px; block-size: 16px; }
   .accessibility-seconds { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
   .accessibility-seconds input { width: 6em; min-height: 36px; padding: 4px 8px; border: 1px solid var(--edge); border-radius: var(--radius-control); background: var(--surface); color: var(--ink); font: inherit; }
   .accessibility-seconds + p { margin-bottom: 8px; }

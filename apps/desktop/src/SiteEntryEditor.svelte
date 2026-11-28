@@ -25,11 +25,16 @@
     </svg>
     <h2 id="site-entry-heading">Site entry</h2>
   </div>
-  <p id="site-entry-note">In Chromium, a site may briefly load before Block redirects it to the blocked page.</p>
-  <fieldset aria-labelledby="site-entry-heading" aria-describedby="site-entry-note" disabled={busy}>
+  <fieldset aria-labelledby="site-entry-heading" disabled={busy}>
     <div class="modes">
       {#each modes as mode (mode.value)}
-        <label><input type="radio" name="site-entry" checked={entry.mode === mode.value} onchange={() => select(mode.value)} />{mode.label}</label>
+        <label>
+          <input type="radio" name="site-entry" aria-label={mode.label} checked={entry.mode === mode.value}
+            aria-describedby={mode.value === 'block' ? 'site-entry-note' : undefined} onchange={() => select(mode.value)} />
+          <span>{mode.label}
+            {#if mode.value === 'block'}<small id="site-entry-note">In Chromium, a site may briefly load before Block redirects it.</small>{/if}
+          </span>
+        </label>
       {/each}
     </div>
     {#if entry.mode === 'pause'}
@@ -64,14 +69,15 @@
 <style>
   section { margin-block-start: 16px; border-block-start: 1px solid var(--divider); padding-block-start: 12px; }
   h2 { font-size: 15px; margin: 0; }
-  p { margin: 8px 0 0; }
+  small { display: block; font-size: 12px; line-height: 16px; }
   .heading, .modes, .options { display: flex; flex-wrap: wrap; align-items: start; gap: 8px 12px; }
   .heading { align-items: center; }
   fieldset { border: 0; margin: 8px 0 0; padding: 0; min-width: 0; }
-  .modes label { display: flex; align-items: center; gap: 6px; border-radius: var(--radius-control); padding: 6px; cursor: pointer; }
-  .modes label:has(:checked) { background: var(--selected); }
-  .modes label:is(:hover, :active) { background: var(--accent); color: var(--on-accent); }
-  .modes input { margin: 0; }
+  .modes label { display: flex; align-items: start; gap: 8px; line-height: 20px; padding-block: 2px; cursor: pointer; }
+  .modes label:hover span { text-decoration: underline; text-underline-offset: 3px; }
+  .modes input { margin: 2px 0 0; flex: none; inline-size: 16px; block-size: 16px; }
+  .modes input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  @media (forced-colors: active) { .modes input:focus-visible { outline-color: Highlight; } }
   @media (forced-colors: none) {
     .modes input {
       appearance: none;
@@ -88,8 +94,6 @@
       background: currentColor;
       box-shadow: inset 0 0 0 3px var(--radio-paper, var(--canvas));
     }
-    .modes label:is(:hover, :active) { --radio-paper: var(--accent); }
-    .modes label:is(:hover, :active) input:focus-visible { outline-color: currentColor; }
   }
   .options { margin-top: 10px; }
   .options label { display: grid; gap: 4px; min-width: 0; max-width: 100%; }

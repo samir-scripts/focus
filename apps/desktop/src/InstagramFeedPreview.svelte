@@ -10,6 +10,8 @@
     : view === 'Home' && rules.hideSuggestedHome && rules.hideReelsDiscovery ? 'Suggestions and Reels discovery hidden'
     : view === 'Home' && rules.hideSuggestedHome ? 'Suggested posts hidden'
     : view === 'Home' && rules.hideReelsDiscovery ? 'Reels discovery hidden' : 'Same as before');
+  let comparisonSummary = $derived(!grayscale ? summary : summary === 'Same as before'
+    ? 'Grayscale enabled' : `${summary} · Grayscale enabled`);
 </script>
 
 {#snippet post(title: string, detail: string, suggested = false)}
@@ -41,12 +43,12 @@
   <header><h2>Feed preview</h2><span>Illustrative sample content</span></header>
   <div class="views" role="group" aria-label="Preview surface">
     {#each views as option (option)}
-      <button type="button" aria-pressed={view === option} onclick={() => { view = option; }}>{option}</button>
+      <button type="button" class="tactile-action" aria-pressed={view === option} onclick={() => { view = option; }}>{option}</button>
     {/each}
   </div>
   <div class="comparison">
     <section class="pane" aria-label="Before"><h3>Before</h3><p>Unfiltered sample</p>{@render feed(false)}</section>
-    <section class="pane after" aria-label="With rules"><h3>With rules</h3><p role="status">{summary}</p>{@render feed(true)}</section>
+    <section class="pane after" aria-label="With rules"><h3>With rules</h3><p role="status">{comparisonSummary}</p>{@render feed(true)}</section>
   </div>
 </section>
 
@@ -59,7 +61,7 @@
   header span, small, .pane > p { color: var(--muted); }
   .views { flex-wrap: wrap; margin-block: 8px; }
   button { min-height: 30px; border: 1px solid var(--edge); border-radius: var(--radius-control); background: var(--surface); color: var(--ink); font: inherit; }
-  button[aria-pressed='true'], button:is(:hover, :active) { background: var(--accent); color: var(--on-accent); }
+  button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   .comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .pane { min-width: 0; border: 1px solid var(--edge); border-radius: var(--radius-control); overflow: hidden; background: var(--surface); }
