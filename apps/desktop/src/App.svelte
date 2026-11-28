@@ -1330,6 +1330,16 @@
 
   @media (forced-colors: active) {
     .impression { display: none; }
+    button:is(:hover, :active), .appearances label:is(:hover, :active) {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+    li button:is(:hover, :active) .site-mark { color: inherit; transition: none; }
+    button:is(:hover, :active):focus-visible { outline-color: Highlight; }
+    nav button:is(:hover, :active):focus-visible, li button:is(:hover, :active):focus-visible {
+      outline-color: HighlightText;
+    }
     li button[aria-pressed='true'], li button[aria-pressed='true']:is(:hover, :active) {
       forced-color-adjust: none;
       background: Highlight;
@@ -1360,6 +1370,11 @@
       }
     }
   }
+  button:active, .appearances label:active {
+    --press-duration: var(--motion-press);
+    transform: translateY(1px);
+  }
+
 
   @media (prefers-reduced-motion: no-preference) {
     nav.move-indicator .nav-items::after { transition: transform var(--motion-interaction) var(--ease); }
@@ -1379,9 +1394,5 @@
         transform var(--press-duration) var(--ease);
     }
     li .site-mark { transition: color var(--motion-hover) ease-in-out; }
-    button:active, .appearances label:active {
-      --press-duration: var(--motion-press);
-      transform: translateY(1px);
-    }
   }
 </style>
