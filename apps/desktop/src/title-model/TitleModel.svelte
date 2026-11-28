@@ -28,6 +28,7 @@
   });
 
   onMount(() => {
+    if (typeof matchMedia !== 'function' || typeof IntersectionObserver === 'undefined') return;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const colors = matchMedia('(forced-colors: active)');
     const appearance = matchMedia('(prefers-color-scheme: dark)');
@@ -192,11 +193,12 @@
 </div>
 
 <style>
-  .model { position: relative; flex: none; width: 56px; height: 56px; }
+  .model { position: relative; flex: none; width: var(--title-model-size, 56px); aspect-ratio: 1; }
   .live { cursor: grab; touch-action: none; }
   .live:active { cursor: grabbing; }
   .live:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   .concealed { visibility: hidden; }
+  canvas:not([hidden]) { display: block; }
   canvas { width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
   .instruction { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
   @media (forced-colors: active) { .model { visibility: hidden; } }
