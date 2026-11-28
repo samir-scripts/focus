@@ -1,0 +1,72 @@
+{
+  "cases": [
+    {
+      "name": "Off",
+      "app": [[0, 4]], "site": [[0, 4, "one.example"]],
+      "events": [[0, "grant", "one.example"]],
+      "reads": [{"at": 4, "expect": ["off", "off", 0, 0, 0]}]
+    },
+    {
+      "name": "Enabled, empty",
+      "events": [[0, "apps", true], [0, "sites", true], [0, "grant", "one.example"]],
+      "reads": [{"at": 4, "expect": ["empty", "empty", 0, 0, 0]}]
+    },
+    {
+      "name": "Populated, overlapping browser and site",
+      "app": [[0, 6]], "site": [[4, 9, "one.example"]],
+      "events": [[0, "apps", true], [0, "sites", true], [0, "grant", "one.example"]],
+      "reads": [
+        {"at": 6, "expect": ["populated", "populated", 6, 2, 6]},
+        {"at": 9, "expect": ["populated", "populated", 6, 5, 9]}
+      ]
+    },
+    {
+      "name": "Exact-host grant",
+      "site": [[0, 2, "one.example"], [2, 5, "two.example"], [5, 9, "sub.one.example"]],
+      "events": [[0, "sites", true], [0, "grant", "one.example"]],
+      "reads": [{"at": 9, "expect": ["off", "populated", 0, 2, 2]}]
+    },
+    {
+      "name": "Idle, lock and sleep",
+      "app": [[0, 13]], "site": [[0, 13, "one.example"]],
+      "events": [[0, "apps", true], [0, "sites", true], [0, "grant", "one.example"], [1, "idle", true], [3, "lock", true], [4, "idle", false], [6, "lock", false], [7, "sleep", true], [11, "sleep", false]],
+      "reads": [
+        {"at": 6, "expect": ["populated", "populated", 1, 1, 1]},
+        {"at": 13, "expect": ["populated", "populated", 4, 4, 4]}
+      ]
+    },
+    {
+      "name": "Revoked",
+      "app": [[0, 10]], "site": [[0, 7, "one.example"], [7, 10, "two.example"]],
+      "events": [[0, "apps", true], [0, "sites", true], [0, "grant", "one.example"], [0, "grant", "two.example"], [3, "revoke", "one.example"]],
+      "reads": [
+        {"at": 3, "host": "one.example", "expect": ["populated", "revoked", 3, 3, 3]},
+        {"at": 10, "host": "one.example", "expect": ["populated", "revoked", 10, 3, 10]},
+        {"at": 10, "host": "two.example", "expect": ["populated", "populated", 10, 3, 10]}
+      ]
+    },
+    {
+      "name": "Disabled",
+      "app": [[0, 10]], "site": [[0, 10, "one.example"]],
+      "events": [[0, "apps", true], [0, "grant", "one.example"], [2, "sites", true], [4, "apps", false], [7, "sites", false], [8, "apps", true]],
+      "reads": [
+        {"at": 2, "expect": ["populated", "empty", 2, 0, 2]},
+        {"at": 7, "expect": ["off", "off", 4, 5, 7]},
+        {"at": 10, "expect": ["populated", "off", 6, 5, 9]}
+      ]
+    },
+    {
+      "name": "Retention expiry and deletion",
+      "retention": 5,
+      "app": [[0, 12]], "site": [[0, 12, "one.example"]],
+      "events": [[0, "apps", true], [0, "sites", true], [0, "grant", "one.example"], [6, "delete", "sites"], [8, "delete", "all"]],
+      "reads": [
+        {"at": 5, "expect": ["populated", "populated", 5, 5, 5]},
+        {"at": 6, "expect": ["populated", "empty", 5, 0, 5]},
+        {"at": 8, "expect": ["empty", "empty", 0, 0, 0]},
+        {"at": 10, "expect": ["populated", "populated", 2, 2, 2]},
+        {"at": 17, "expect": ["empty", "empty", 0, 0, 0]}
+      ]
+    }
+  ]
+}
