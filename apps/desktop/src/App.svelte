@@ -150,11 +150,11 @@
         if (target && next.open.siteId) siteId = next.open.siteId;
         revealPage = false;
         revealSite = false;
+        openPalette = null;
+        returnSite = undefined;
         page = target ? 'Sites' : 'Settings';
-        if (!target) {
-          category = 'browser';
-          history.replaceState(null, '', '#settings/browser');
-        }
+        if (!target) category = 'browser';
+        history.replaceState(null, '', target ? location.pathname + location.search : '#settings/browser');
         if (target) await focusSiteSelection();
         else {
           await tick();
@@ -794,26 +794,28 @@
             {#if returnSite && category === 'browser'}
               <button class="outline settings-return" type="button" onclick={(event) => openPage('Sites', event)}>Back to site</button>
             {/if}
-            {#key category}
-              <header class="page-heading settings-heading">
-                {#if appearance.printIllustrations}
-                  {#await loadSettingsModel(category) then model}
-                    <TitleModel {model} label={`${categories[category].label} title model`}
-                      illustrations={appearance.printIllustrations} paused={appearance.tonerPaused}
-                      themeKey={`${appearance.mode}:${appearance.light}:${appearance.dark}`} />
-                  {/await}
-                {/if}
-                <SettingsPrint title={categories[category].label} bind:heading />
-              </header>
-            {/key}
-            <div class="settings-compact">
-              <label for="settings-category">Category</label>
-              <select id="settings-category" value={category} onchange={(event) => openPage('Settings', event, event.currentTarget.value as Category)}>
-                {#each Object.entries(categories) as [key, entry]}
-                  <option value={key}>{entry.label}</option>
-                {/each}
-              </select>
-            </div>
+            <header class="page-heading">
+              {#key category}
+                <div class="settings-title">
+                  {#if appearance.printIllustrations}
+                    {#await loadSettingsModel(category) then model}
+                      <TitleModel {model} label={`${categories[category].label} title model`}
+                        illustrations={appearance.printIllustrations} paused={appearance.tonerPaused}
+                        themeKey={`${appearance.mode}:${appearance.light}:${appearance.dark}`} />
+                    {/await}
+                  {/if}
+                  <SettingsPrint title={categories[category].label} bind:heading />
+                </div>
+              {/key}
+              <div class="settings-compact">
+                <label for="settings-category">Category</label>
+                <select id="settings-category" value={category} onchange={(event) => openPage('Settings', event, event.currentTarget.value as Category)}>
+                  {#each Object.entries(categories) as [key, entry]}
+                    <option value={key}>{entry.label}</option>
+                  {/each}
+                </select>
+              </div>
+            </header>
             {#if category === 'appearance'}
             <fieldset aria-label="Appearance">
               <div class="appearances">
@@ -1242,8 +1244,8 @@
   .settings-categories a:active { transform: translateY(1px); }
   .settings-categories a:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
   .settings-categories a:is(:hover, :active):focus-visible { outline-color: var(--on-accent); }
-  .settings-heading { display: flex; align-items: start; gap: 9px; min-height: 56px; }
-  .settings-heading :global(h1.settings-print) { min-width: 0; margin-top: 7px; }
+  .settings-title { display: flex; align-items: start; gap: 9px; min-height: 56px; }
+  .settings-title :global(h1.settings-print) { min-width: 0; margin-top: 7px; }
   .settings-return { margin-bottom: 8px; }
   .settings-compact { display: none; }
   @media (max-width: 635px) {

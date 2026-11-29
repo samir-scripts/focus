@@ -2,7 +2,14 @@ import type { TitleMesh } from './pixels';
 
 type Category = 'appearance' | 'accessibility' | 'browser' | 'reading' | 'retention';
 type Point = [number, number, number];
-const materials = ['--accent', '--secondary', '--ink', '--canvas', '--surface'] as const;
+const materials: TitleMesh['materials'] = [
+  '--accent',
+  '--secondary',
+  ['--accent', '--secondary', .39],
+  ['--accent', '--canvas', .45],
+  ['--canvas', '--accent', .18],
+  ['--surface', '--ink', .23],
+];
 const models = new Map<Category, TitleMesh>();
 
 // Geometry from the frozen packet 07 proof, packed for the shared title renderer.
@@ -47,12 +54,12 @@ export function settingsTitleModel(category: Category): TitleMesh {
   }
   switch (category) {
     case 'appearance':
-      box(0,.17,-.31,1.63,1.14,.86,.17,2);
+      box(0,.17,-.31,1.63,1.14,.86,.17,3);
       box(0,.18,.14,1.92,1.4,.38,.14,0);
-      box(0,.22,.345,1.55,1.01,.06,.12,2);
-      box(0,.22,.389,1.40,.85,.045,.10,3);
+      box(0,.22,.345,1.55,1.01,.06,.12,3);
+      box(0,.22,.389,1.40,.85,.045,.10,4);
       [0, 2, 1].forEach((ink, i) => box(-.40+i*.39,.22,.422,.32,.49,.02,.018,ink));
-      box(0,-.67,-.03,.39,.36,.44,.045,2);
+      box(0,-.67,-.03,.39,.36,.44,.045,3);
       box(0,-.88,.01,1.08,.15,.71,.065,0);
       break;
     case 'accessibility':
@@ -68,12 +75,12 @@ export function settingsTitleModel(category: Category): TitleMesh {
       break;
     case 'browser':
       box(-.12,.12,-.12,1.88,1.44,.39,.13,0);
-      box(-.12,.01,.088,1.60,.92,.022,.06,3);
-      for (let i = 0; i < 3; i++) box(-.83+.18*i,.63,.092,.09,.09,.032,.012,i === 0 ? 1 : 2);
+      box(-.12,.01,.088,1.60,.92,.022,.06,4);
+      for (let i = 0; i < 3; i++) box(-.83+.18*i,.63,.092,.09,.09,.032,.012,i === 0 ? 1 : 3);
       for (const x of [.37,.68]) box(x,-.025,.30,.105,.40,.17,.014,0);
       box(.525,-.36,.30,.69,.42,.34,.06,1);
       box(.525,-.64,.30,.25,.22,.25,.03,1);
-      box(.525,-.83,.28,.13,.24,.14,.024,2);
+      box(.525,-.83,.28,.13,.24,.14,.024,3);
       break;
     case 'reading':
       for (const side of [-1, 1]) {
@@ -86,19 +93,19 @@ export function settingsTitleModel(category: Category): TitleMesh {
           face(side === 1 ? front : front.reverse(), ink);
         };
         page(-.02,1.04,-.73,.74,-.20,-.115,0);
-        page(.015,.97,-.66,.69,-.11,.05,4);
+        page(.015,.97,-.66,.69,-.11,.05,5);
         for (const [y, width] of [[.35,.64],[.13,.56],[-.09,.62]]) page(.17,.17+width,y,y+.065,.054,.061,0);
         if (side === 1) page(.61,.80,-.78,-.49,.057,.063,1);
       }
-      box(0,0,-.08,.13,1.47,.21,.045,2);
+      box(0,0,-.08,.13,1.47,.21,.045,3);
       break;
     case 'retention':
       box(0,-.10,0,1.75,1.22,1.19,.07,0);
-      box(0,.57,0,1.91,.23,1.32,.07,2);
+      box(0,.57,0,1.91,.23,1.32,.07,3);
       box(0,.71,0,1.85,.09,1.27,.055,0);
-      box(0,-.02,.63,.90,.37,.073,.037,2);
-      box(0,-.015,.679,.70,.225,.032,.018,4);
-      box(0,-.014,.699,.40,.05,.014,.008,2);
+      box(0,-.02,.63,.90,.37,.073,.037,3);
+      box(0,-.015,.679,.70,.225,.032,.018,5);
+      box(0,-.014,.699,.40,.05,.014,.008,3);
       break;
   }
   const model = { mesh: new Float32Array(packed), materials };
