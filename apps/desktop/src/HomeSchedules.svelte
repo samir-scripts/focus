@@ -1,7 +1,7 @@
 <script lang="ts">
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, type Snippet } from 'svelte';
   import { dateLabel, localDate, moveMonth, occurrenceLabel } from './calendar';
   import CalendarPanel from './CalendarPanel.svelte';
   import PlannerAgenda from './PlannerAgenda.svelte';
@@ -9,12 +9,27 @@
   import ScheduleDialog from './ScheduleDialog.svelte';
   import type { Schedule, ScheduleEntry, ScheduleOccurrence } from './schedules';
 
-  let { calendar = false }: { calendar?: boolean } = $props();
+  let { calendar = false, sessions = false, launch, artwork, history }: {
+    calendar?: boolean; sessions?: boolean; launch?: Snippet; artwork?: Snippet; history?: Snippet;
+  } = $props();
   let selected = $state(localDate(new Date()));
   let month = $state(localDate(new Date()).slice(0, 7));
   let occurrences = $state<ScheduleOccurrence[]>([]);
   let available = $state<boolean>();
   let entries = $state<ScheduleEntry[]>([]);
+  let loaded = $state(false);
+  let now = $state(Date.now() / 1000);
+  let next = $derived.by(() => {
+    let first: ScheduleEntry | undefined;
+    let at = Infinity;
+    for (const entry of entries) {
+      if (entry.nextAt !== null && entry.nextAt > now && entry.nextAt < at) {
+        at = entry.nextAt;
+        first = entry;
+      }
+    }
+    return first;
+  });
   let active = $state<Schedule>();
   let error = $state('');
   let removing = $state<string>();
@@ -36,6 +51,8 @@
         }) : [],
       ]);
       if (current === request) {
+        now = Date.now() / 1000;
+        loaded = true;
         entries = result;
         occurrences = dates;
         error = '';
@@ -132,7 +149,36 @@
   }
 </script>
 
-<section class:calendar class:planner-open={agendaDay !== undefined} class:dashboard-rule={calendar && !agendaDay} aria-label={agendaDay ? 'Day planner' : undefined} aria-labelledby={agendaDay ? undefined : 'schedules-heading'}>
+{#if sessions}
+  <section class="next-session dashboard-rule" aria-labelledby="next-session-heading">
+    <div>
+      <h2 id="next-session-heading">Next session</h2>
+      {#if available === false || error}
+        <p>Upcoming schedules are unavailable.</p>
+      {:else if !loaded}
+        <p>Loading schedules…</p>
+      {:else if next?.nextAt != null}
+        <p><strong>Next scheduled start</strong></p>
+        <p><small>{occurrenceLabel(next.nextAt, next.schedule.zone)}</small></p>
+      {:else}
+        <p>No upcoming session.</p>
+      {/if}
+      <div class="next-actions">
+        {@render launch?.()}
+        {#if !error && next?.nextAt != null}
+          {@const schedule = next.schedule}
+          <button class="tactile-action" type="button" onclick={(event) => edit(schedule, event.currentTarget)}>Edit schedule</button>
+        {/if}
+      </div>
+    </div>
+    <div class="next-art">{@render artwork?.()}</div>
+  </section>
+  {@render history?.()}
+{/if}
+
+<section class:calendar class:schedule-management={sessions} class:planner-open={agendaDay !== undefined}
+  class:dashboard-rule={calendar && !agendaDay} aria-label={agendaDay ? 'Day planner' : undefined}
+  aria-labelledby={agendaDay ? undefined : 'schedules-heading'}>
   <header hidden={agendaDay !== undefined}>
     <h2 id="schedules-heading" tabindex="-1">{calendar ? 'Calendar' : 'Schedules'}</h2>
     {#if available && !calendar}<button type="button" class="tactile-action" bind:this={add} onclick={(event) => create(undefined, event.currentTarget)}>New schedule</button>{/if}
@@ -177,7 +223,21 @@
 
 <style>
   section { position: relative; margin-inline: 16px; border-top: 1px solid var(--edge); padding: 14px 9px; }
-  section.calendar { margin-inline: 0; padding: 10px 0; }
+  section.next-session {
+    margin-inline: 0; padding: 10px 0 20px; display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 116px); gap: 12px; min-height: 154px;
+    box-sizing: border-box; align-items: center;
+  }
+  .next-session h2 { margin-bottom: 10px; }
+  .next-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+  .next-actions button { min-height: 33px; }
+  .next-art { display: grid; }
+  .next-art :global(.art) { width: 100%; }
+  @media (max-width: 420px) {
+    section.next-session { grid-template-columns: minmax(0, 1fr); }
+    .next-art { width: 100px; }
+  }
+  section.calendar, section.schedule-management { margin-inline: 0; padding: 10px 0; }
   header[hidden] { display: none; }
   .planner-open { border-top: 0; }
   .planner-open .calendar-content { display: grid; grid-template-columns: minmax(180px, 30%) minmax(0, 1fr); gap: 24px; align-items: start; }

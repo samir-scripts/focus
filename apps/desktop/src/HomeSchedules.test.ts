@@ -30,6 +30,42 @@ afterEach(() => {
   vi.mocked(listen).mockReset();
 });
 
+it('waits for schedules, edits the earliest future start, and refreshes after saving', async () => {
+  const earlier = { id: 'earlier', date: '2099-01-02', time: '10:25', zone: 'UTC', weekdays: null };
+  const later = { ...earlier, id: 'later', time: '11:25' };
+  const at = Date.parse('2099-01-02T10:25:00Z') / 1000;
+  const result = Promise.withResolvers<unknown>();
+  const laterEntry = { schedule: later, nextAt: at + 3600, outcome: null };
+  let saved = false;
+  vi.mocked(invoke).mockImplementation(async (command) => {
+    switch (command) {
+      case 'scheduling_available': return true;
+      case 'list_schedules': return saved ? [laterEntry] : result.promise;
+      case 'preview_schedule': return at;
+      case 'save_schedule': saved = true; return;
+      default: throw new Error(command);
+    }
+  });
+  render(HomeSchedules, { sessions: true });
+  expect(screen.getByText('Loading schedules…')).toBeTruthy();
+  result.resolve([
+    laterEntry,
+    { schedule: { ...earlier, id: 'elapsed' }, nextAt: 1, outcome: null },
+    { schedule: earlier, nextAt: at, outcome: null },
+  ]);
+  await fireEvent.click(await screen.findByRole('button', { name: 'Edit schedule' }));
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByLabelText('Time')).toHaveProperty('value', '10:25');
+  const save = dialog.getByRole('button', { name: /save/i });
+  await waitFor(() => expect(save).toHaveProperty('disabled', false));
+  await fireEvent.click(save);
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  const edit = screen.getByRole('button', { name: 'Edit schedule' });
+  expect(document.activeElement).toBe(edit);
+  await fireEvent.click(edit);
+  expect(within(screen.getByRole('dialog')).getByLabelText('Time')).toHaveProperty('value', '11:25');
+});
+
 async function openSchedule(save = Promise.resolve()) {
   vi.mocked(invoke).mockImplementation(async (command) => {
     switch (command) {

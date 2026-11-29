@@ -30,9 +30,10 @@ afterEach(() => {
 });
 
 describe('desktop shell', () => {
-  it('keeps the live viewer in Sessions and disposes it when that window closes', async () => {
+  it('keeps the live viewer in Sessions and disposes it when leaving', async () => {
     const viewer = prepareViewer();
-    const shell = render(App, { sessionsWindow: true });
+    history.replaceState(null, '', '#sessions');
+    render(App);
     expect(screen.getByRole('img', { name: artName })).toBeTruthy();
     await waitFor(() => expect(mountViewer).toHaveBeenCalledOnce());
     const [canvas, options] = mountViewer.mock.calls[0];
@@ -41,27 +42,32 @@ describe('desktop shell', () => {
     expect(canvas.tabIndex).toBe(0);
     expect(document.getElementById(canvas.getAttribute('aria-describedby') ?? '')?.textContent).toMatch(/Esc resets/);
     expect(screen.queryByRole('img', { name: artName })).toBeNull();
-    shell.unmount();
+    await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     expect(viewer.destroy).toHaveBeenCalledOnce();
     expect(canvas.isConnected).toBe(false);
   });
 
-  it('opens Sessions from Home without sending a Grace start or mounting the live viewer', async () => {
-    const openSessions = vi.fn(async () => {});
+  it('opens Sessions in the shell and restores the Home action on Back without duplicate history', async () => {
     const startGrace = vi.fn(async () => 'started' as const);
-    render(App, { openSessions, startGrace });
+    render(App, { startGrace });
     await fireEvent.click(screen.getByRole('button', { name: 'Open sessions' }));
-    expect(openSessions).toHaveBeenCalledOnce();
+    const heading = screen.getByRole('heading', { level: 1, name: 'Sessions' });
+    expect(document.activeElement).toBe(heading);
+    const length = history.length;
+    await fireEvent.click(screen.getByRole('button', { name: 'Quick switch' }));
+    await fireEvent.click(screen.getByRole('menuitem', { name: 'Sessions', current: 'page' }));
+    expect(history.length).toBe(length);
     expect(startGrace).not.toHaveBeenCalled();
-    expect(mountViewer).not.toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: 'Start in Grace' })).toBeNull();
+    history.back();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Open sessions' })));
   });
 
   it('retains saved toner pause and launches Grace during loading and after renderer failure', async () => {
     window.localStorage.setItem('focus.tonerPaused', 'true');
     prepareViewer();
     const startGrace = vi.fn(async () => 'unconfirmed' as const);
-    render(App, { startGrace, sessionsWindow: true });
+    history.replaceState(null, '', '#sessions');
+    render(App, { startGrace });
     const start = screen.getByRole('button', { name: 'Start in Grace' });
     expect(screen.getByRole('img', { name: artName })).toBeTruthy();
     expect(screen.queryByRole('application', { name: canvasName })).toBeNull();
@@ -86,7 +92,7 @@ describe('desktop shell', () => {
       const menu = within(screen.getByRole('menu', { name: 'Quick switch' }));
       expect(document.activeElement).toBe(menu.getByRole('menuitem', { name: first }));
       await fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
-      expect(document.activeElement).toBe(menu.getByRole('menuitem', { name: first === 'Home' ? 'Sites' : 'Home' }));
+      expect(document.activeElement).toBe(menu.getByRole('menuitem', { name: first === 'Home' ? 'Sessions' : 'Home' }));
       await fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
       expect(screen.queryByRole('menu')).toBeNull();
       expect(document.activeElement).toBe(mark);
@@ -100,7 +106,7 @@ describe('desktop shell', () => {
     const menu = within(screen.getByRole('menu', { name: 'Quick switch' }));
     expect(menu.getByRole('menuitem', { name: 'Home', current: 'page' })).toBeTruthy();
     expect(menu.getAllByRole('menuitem').map((item) => item.textContent?.trim()))
-      .toEqual(['Home', 'Sites', 'Statistics', 'Settings']);
+      .toEqual(['Home', 'Sessions', 'Sites', 'Statistics', 'Settings']);
     await fireEvent.click(menu.getByRole('menuitem', { name: 'Settings' }));
     expect(screen.queryByRole('menu')).toBeNull();
     const appearance = screen.getByRole('heading', { name: 'Appearance' });
@@ -113,20 +119,39 @@ describe('desktop shell', () => {
     expect(mark.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('provides named icon controls and keeps Sessions an existing window action', async () => {
-    const openSessions = vi.fn(async () => {});
-    render(App, { openSessions });
+  it('restores the selected Sites destination when returning from Quick switch Sessions', async () => {
+    render(App);
     const navigation = within(screen.getByRole('navigation', { name: 'Main' }));
     for (const name of ['Sites', 'Statistics', 'Settings']) {
       const button = navigation.getByRole('button', { name });
       expect(button.textContent?.trim()).toBe('');
       expect(button.title).toBe(name);
     }
-    await fireEvent.click(navigation.getByRole('button', { name: 'Quick switch' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Sites' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'WhatsApp Web' }));
+    await fireEvent.keyDown(navigation.getByRole('button', { name: 'Quick switch' }), { key: 'ArrowDown' });
     await fireEvent.click(screen.getByRole('menuitem', { name: 'Sessions' }));
-    expect(openSessions).toHaveBeenCalledOnce();
-    expect(screen.getByRole('heading', { name: 'Home' })).toBeTruthy();
-    expect(location.hash).toBe('');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Sessions' }));
+    history.back();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'WhatsApp Web' })));
+  });
+
+  it('restores the Settings category on Back from Sessions', async () => {
+    history.replaceState(null, '', '#settings/accessibility');
+    render(App);
+    await fireEvent.click(screen.getByRole('button', { name: 'Quick switch' }));
+    await fireEvent.click(screen.getByRole('menuitem', { name: 'Sessions' }));
+    history.back();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Accessibility' })));
+  });
+
+  it('reports a confirmed start without treating the acknowledgment as session history', async () => {
+    history.replaceState(null, '', '#sessions');
+    render(App, { startGrace: async () => 'started' });
+    await fireEvent.click(screen.getByRole('button', { name: 'Start in Grace' }));
+    expect(await screen.findByText(/session started in grace/i)).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Previous sessions' }))
+      .getByText('Session history is unavailable.')).toBeTruthy();
   });
 
   it('returns focus to the mark when a second click closes Quick switch', async () => {
@@ -143,7 +168,8 @@ describe('desktop shell', () => {
   it('does not dispatch a second Grace start while waiting or claim success without acceptance', async () => {
     const { promise, resolve } = Promise.withResolvers<'unconfirmed'>();
     let calls = 0;
-    render(App, { sessionsWindow: true, startGrace: () => {
+    history.replaceState(null, '', '#sessions');
+    render(App, { startGrace: () => {
       calls++;
       return promise;
     } });
@@ -502,7 +528,7 @@ describe('desktop shell', () => {
     nextOpen = { siteId: 'instagram' };
     await screen.findByRole('heading', { level: 1, name: 'Instagram' }, { timeout: 2000 });
     expect(location.hash).toBe('');
-    expect(history.state).toBeNull();
+    expect(history.state?.settingsFromSite).toBeUndefined();
 
     await fireEvent.click(screen.getByRole('button', { name: 'Browser settings' }));
     expect(screen.getByRole('button', { name: 'Back to site' })).toBeTruthy();
