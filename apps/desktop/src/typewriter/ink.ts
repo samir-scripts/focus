@@ -12,14 +12,15 @@ const inks: Record<string, string[]> = {
   paper: ['a8b6d0', 'dce3ee', 'edf1f9', 'f4f6fc', 'fbfcff'],
 };
 
-export function castInk(style: string, atlas: Texture) {
+export function castInk(style: string, atlas: Texture, screened = false) {
   const cap = style === 'cap';
 
   return new ShaderMaterial({
-    defines: cap ? { LEGEND: 1 } : {},
+    defines: { ...(cap ? { LEGEND: 1 } : {}), ...(screened && (style === 'housing' || style === 'knob') ? { SCREEN: 1 } : {}) },
     uniforms: {
-      tones: { value: (inks[style] ?? inks.mechanism).map(hex => new Color(`#${hex}`)) },
+      tones: { value: (screened && style === 'housing' ? ['101654', '1223a0', '1832cd', '2144ed', '3e5cf4'] : inks[style] ?? inks.mechanism).map(hex => new Color(`#${hex}`)) },
       stops: { value: cap ? new Vector4(.28, .46, .62, .77) : new Vector4(.29, .45, .65, .83) },
+      castShade: { value: new Color(style === 'housing' ? '#121d74' : '#10185e') },
       marks: { value: atlas },
     },
     vertexShader: `
@@ -36,6 +37,7 @@ export function castInk(style: string, atlas: Texture) {
       varying vec2 mark;
       uniform vec3 tones[5];
       uniform vec4 stops;
+      uniform vec3 castShade;
       uniform sampler2D marks;
       void main() {
         vec3 n = normalize(face);
@@ -45,6 +47,15 @@ export function castInk(style: string, atlas: Texture) {
         if (tone >= stops.y) ink = tones[2];
         if (tone >= stops.z) ink = tones[3];
         if (tone >= stops.w) ink = tones[4];
+        #ifdef SCREEN
+          vec2 p = floor(gl_FragCoord.xy);
+          vec2 a = mod(p, 2.0), b = mod(floor(p * .5), 2.0);
+          float d = (4.0 * (2.0 * abs(a.x - a.y) + a.y) + 2.0 * abs(b.x - b.y) + b.y) / 16.0;
+          if (abs(n.x) > .72 && d < .58) ink = castShade;
+          else if (n.y > .2 && d < .20) ink *= .80;
+          float grain = mod(dot(p, vec2(53.0, 193.0)) + mod(p.x * p.y, 31.0) * 137.0, 509.0) / 509.0;
+          if (grain > .990) ink = mix(ink, tones[4], .24);
+        #endif
         #ifdef LEGEND
           vec4 legend = texture2D(marks, mark);
           if (legend.a > .5) ink = legend.rgb;
@@ -56,11 +67,12 @@ export function castInk(style: string, atlas: Texture) {
   });
 }
 
-export function plateInk() {
+export function plateInk(screened = false) {
   return new ShaderMaterial({
+    defines: screened ? { SCREEN: 1 } : {},
     depthTest: false,
     depthWrite: false,
-    uniforms: { pink: { value: new Color('#fb078e') } },
+    uniforms: { pink: { value: new Color('#fb078e') }, screenPink: { value: new Color('#ec087e') } },
     vertexShader: `
       varying vec2 point;
       void main() {
@@ -70,14 +82,28 @@ export function plateInk() {
     `,
     fragmentShader: `
       uniform vec3 pink;
+      uniform vec3 screenPink;
       varying vec2 point;
       void main() {
         vec2 p = point / vec2(163.0, 160.0);
-        float sector = .5235987756; // Twelve flat sides, including the top and bottom.
+        #ifdef SCREEN
+          float sector = .34906585;
+        #else
+          float sector = .5235987756; // Twelve flat sides.
+        #endif
         float angle = atan(p.y, p.x);
         float edge = length(p) * cos(floor(.5 + angle / sector) * sector - angle);
         if (edge > 1.0) discard;
-        gl_FragColor = vec4(pink, 1.0);
+        vec3 ink = pink;
+        #ifdef SCREEN
+          vec2 pixel = floor(gl_FragCoord.xy);
+          float grain = mod(dot(pixel, vec2(53.0, 193.0)) + mod(pixel.x * pixel.y, 31.0) * 137.0, 509.0) / 509.0;
+          if (grain > .998 || (edge > .96 && p.x * p.y < -.24 && grain > .91)) discard;
+          vec2 a = mod(pixel, 2.0), b = mod(floor(pixel * .5), 2.0);
+          float d = (4.0 * (2.0 * abs(a.x - a.y) + a.y) + 2.0 * abs(b.x - b.y) + b.y) / 16.0;
+          if (d < .17) ink = screenPink;
+        #endif
+        gl_FragColor = vec4(ink, 1.0);
         #include <colorspace_fragment>
       }
     `,

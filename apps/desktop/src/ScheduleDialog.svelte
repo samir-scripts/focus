@@ -4,7 +4,8 @@
   import { calendarDays, dateLabel, moveDate, moveMonth, occurrenceLabel, weekdayBit } from './calendar';
   import type { Schedule } from './schedules';
 
-  let { initial, close, saved }: { initial: Schedule; close: () => void; saved: () => void } = $props();
+  let { initial, close, saved, deletable = false }: { initial: Schedule; close: () => void; saved: () => void; deletable?: boolean } = $props();
+  let deleting = $state(false);
   let dialog: HTMLDialogElement;
   const original = untrack(() => initial);
   let date = $state(original.date);
@@ -60,12 +61,28 @@
     error = '';
     try {
       await invoke('save_schedule', { schedule });
-      saved();
       dialog.close();
+      saved();
     } catch {
       error = 'Could not save this schedule. Check that the start time is still in the future and try again.';
     } finally {
       pending = false;
+    }
+  }
+  async function remove() {
+    if (pending) return;
+    pending = true;
+    deleting = true;
+    error = '';
+    try {
+      await invoke('delete_schedule', { id: initial.id });
+      dialog.close();
+      saved();
+    } catch {
+      error = 'Could not remove this schedule. Try again.';
+    } finally {
+      pending = false;
+      deleting = false;
     }
   }
 </script>
@@ -132,8 +149,9 @@
     </div>
     {#if error}<p role="alert">{error}</p>{/if}
     <footer>
+      {#if deletable}<button type="button" disabled={pending} onclick={remove}>{deleting ? 'Removing…' : 'Remove schedule'}</button>{/if}
       <button type="button" disabled={pending} onclick={() => dialog.close()}>Cancel</button>
-      <button type="submit" disabled={pending || !next || weekdays === 0}>{pending ? 'Saving…' : initial.editing ? 'Save' : 'Schedule'}</button>
+      <button type="submit" disabled={pending || !next || weekdays === 0}>{pending && !deleting ? 'Saving…' : initial.editing ? 'Save' : 'Schedule'}</button>
     </footer>
   </form>
 </dialog>

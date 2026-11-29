@@ -1,13 +1,14 @@
 /// <reference lib="es2024.promise" />
 
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke, isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import HomeSchedules from './HomeSchedules.svelte';
+import App from './App.svelte';
 import { dateLabel, localDate, moveMonth } from './calendar';
 
-vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), isTauri: vi.fn(() => false) }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(async () => () => {}) }));
 
 beforeEach(() => {
@@ -27,7 +28,107 @@ afterEach(() => {
   Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
   Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  vi.mocked(isTauri).mockReturnValue(false);
+  history.replaceState(null, '', location.pathname);
   vi.mocked(listen).mockReset();
+});
+
+it('waits for schedules, edits the earliest future start, and refreshes after saving', async () => {
+  const earlier = { id: 'earlier', date: '2099-01-02', time: '10:25', zone: 'UTC', weekdays: null };
+  const later = { ...earlier, id: 'later', time: '11:25' };
+  const at = Date.parse('2099-01-02T10:25:00Z') / 1000;
+  const result = Promise.withResolvers<unknown>();
+  const laterEntry = { schedule: later, nextAt: at + 3600, outcome: null };
+  let saved = false;
+  vi.mocked(invoke).mockImplementation(async (command) => {
+    switch (command) {
+      case 'scheduling_available': return true;
+      case 'list_schedules': return saved ? [laterEntry] : result.promise;
+      case 'preview_schedule': return at;
+      case 'save_schedule': saved = true; return;
+      default: throw new Error(command);
+    }
+  });
+  render(HomeSchedules, { sessions: true });
+  expect(screen.getByText('Loading schedules…')).toBeTruthy();
+  await screen.findByRole('button', { name: 'New schedule' });
+  expect(screen.queryByText('No upcoming session.')).toBeNull();
+  expect(screen.queryByText('No scheduled starts yet.')).toBeNull();
+  result.resolve([
+    laterEntry,
+    { schedule: { ...earlier, id: 'elapsed' }, nextAt: 1, outcome: null },
+    { schedule: earlier, nextAt: at, outcome: null },
+  ]);
+  expect(await screen.findByRole('heading', { name: /Next start.*10:25/ })).toBeTruthy();
+  await fireEvent.click(await screen.findByRole('button', { name: /^Edit .*10:25.*UTC$/ }));
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByLabelText('Time')).toHaveProperty('value', '10:25');
+  const save = dialog.getByRole('button', { name: /save/i });
+  await waitFor(() => expect(save).toHaveProperty('disabled', false));
+  await fireEvent.click(save);
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  const edit = screen.getByRole('button', { name: /^Edit .*11:25.*UTC$/ });
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'New schedule' })));
+  await fireEvent.click(edit);
+  expect(within(screen.getByRole('dialog')).getByLabelText('Time')).toHaveProperty('value', '11:25');
+});
+
+it('returns focus to New schedule when the focused Edit schedule disappears after a delayed refresh', async () => {
+  const at = Date.parse('2099-01-02T10:25:00Z') / 1000;
+  const entry = { schedule: { id: 'upcoming', date: '2099-01-02', time: '10:25', zone: 'UTC', weekdays: null },
+    nextAt: at, outcome: null };
+  const refresh = Promise.withResolvers<unknown>();
+  let saved = false;
+  vi.mocked(invoke).mockImplementation(async (command) => {
+    switch (command) {
+      case 'scheduling_available': return true;
+      case 'list_schedules': return saved ? refresh.promise : [entry];
+      case 'preview_schedule': return at;
+      case 'save_schedule': saved = true; return;
+      default: throw new Error(command);
+    }
+  });
+  render(HomeSchedules, { sessions: true });
+  const edit = await screen.findByRole('button', { name: /^Edit / });
+  await fireEvent.click(edit);
+  const save = within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' });
+  await waitFor(() => expect(save).toHaveProperty('disabled', false));
+  await fireEvent.click(save);
+  await waitFor(() => expect(document.activeElement).toBe(edit));
+  refresh.resolve([]);
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'New schedule' })));
+});
+
+it('blocks macOS Back during a pending schedule save and permits it after the dialog closes', async () => {
+  const save = Promise.withResolvers<void>();
+  vi.mocked(isTauri).mockReturnValue(true);
+  vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+  const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+  history.replaceState(null, '', '#sessions');
+  vi.mocked(invoke).mockImplementation(async (command) => {
+    switch (command) {
+      case 'scheduling_available': return true;
+      case 'list_schedules': return [];
+      case 'preview_schedule': return 4_071_384_000;
+      case 'save_schedule': return save.promise;
+      default: throw new Error(command);
+    }
+  });
+  render(App, { browserBridge: null, startGrace: null });
+  const opener = await screen.findByRole('button', { name: 'New schedule' });
+  await fireEvent.click(opener);
+  const dialog = screen.getByRole('dialog');
+  const submit = within(dialog).getByRole('button', { name: 'Schedule' });
+  await waitFor(() => expect(submit).toHaveProperty('disabled', false));
+  await fireEvent.click(submit);
+  expect(within(dialog).getByRole('button', { name: 'Saving…' })).toBeTruthy();
+  expect(await fireEvent.keyDown(dialog, { key: '[', metaKey: true })).toBe(false);
+  expect(back).not.toHaveBeenCalled();
+  save.resolve();
+  await waitFor(() => expect(document.activeElement).toBe(opener));
+  await fireEvent.keyDown(opener, { key: '[', metaKey: true });
+  expect(back).toHaveBeenCalledOnce();
 });
 
 async function openSchedule(save = Promise.resolve()) {

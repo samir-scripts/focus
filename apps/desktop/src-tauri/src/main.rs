@@ -17,33 +17,35 @@ mod focus_launch_identity;
 
 use tauri::Manager;
 
-#[tauri::command]
-async fn open_sessions(app: tauri::AppHandle, caller: tauri::WebviewWindow) -> Result<(), String> {
-    if caller.label() != "main" {
-        return Err("Sessions can only be opened from Home".into());
+fn trusted_main(label: &str, url: &tauri::Url, dev_url: Option<&tauri::Url>) -> bool {
+    label == "main" && (
+        matches!((url.scheme(), url.host_str(), url.port()),
+            ("tauri", Some("localhost"), None) | ("http" | "https", Some("tauri.localhost"), None))
+        || (cfg!(debug_assertions) && dev_url.is_some_and(|expected| expected.origin() == url.origin()))
+    )
+}
+
+#[cfg(test)]
+mod ipc_tests {
+    use super::*;
+
+    #[test]
+    fn requires_main_label_and_trusted_origin_for_commands() {
+        let bundled = tauri::Url::parse("tauri://localhost/#sessions").unwrap();
+        let external = tauri::Url::parse("https://example.org/").unwrap();
+        let dev = tauri::Url::parse("http://localhost:14919/").unwrap();
+        let other_port = tauri::Url::parse("http://localhost:14920/").unwrap();
+        assert!(trusted_main("main", &bundled, None));
+        assert!(!trusted_main("sessions", &bundled, None));
+        assert!(!trusted_main("reading", &external, Some(&dev)));
+        assert!(!trusted_main("main", &external, Some(&dev)));
+        assert!(!trusted_main("main", &other_port, Some(&dev)));
+        assert_eq!(trusted_main("main", &dev, Some(&dev)), cfg!(debug_assertions));
     }
-    let (tx, rx) = std::sync::mpsc::sync_channel(1);
-    let handle = app.clone();
-    app.run_on_main_thread(move || {
-        let result = (|| -> tauri::Result<()> {
-            let window = match handle.get_webview_window("sessions") {
-                Some(window) => window,
-                None => tauri::WebviewWindowBuilder::new(
-                    &handle, "sessions", tauri::WebviewUrl::App("index.html".into()),
-                ).title("focus. — Sessions").inner_size(960.0, 640.0).zoom_hotkeys_enabled(true).build()?,
-            };
-            window.show()?;
-            window.unminimize()?;
-            window.set_focus()
-        })();
-        let _ = tx.send(result);
-    }).map_err(|err| err.to_string())?;
-    rx.recv().map_err(|err| err.to_string())?.map_err(|err| err.to_string())
 }
 
 fn main() {
     let commands: fn(tauri::ipc::Invoke) -> bool = tauri::generate_handler![
-        open_sessions,
         reading::reading_settings,
         reading::save_reading_settings,
         reading::reset_reading_settings,
@@ -93,18 +95,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(move |invoke: tauri::ipc::Invoke| {
             let view = invoke.message.webview_ref();
-            let label = view.label();
-            let allowed_origin = view.url().is_ok_and(|url| {
-                let bundled = matches!((url.scheme(), url.host_str(), url.port()),
-                    ("tauri", Some("localhost"), None) | ("http" | "https", Some("tauri.localhost"), None));
-                let dev = cfg!(debug_assertions) && view.config().build.dev_url.as_ref()
-                    .is_some_and(|expected| expected.origin() == url.origin());
-                bundled || dev
-            });
-            let command = invoke.message.command();
-            if !matches!(label, "main" | "sessions") || !allowed_origin ||
-                (command == "start_grace" && label != "sessions") ||
-                (command.starts_with("planner_") && label != "main") {
+            if !view.url().is_ok_and(|url| trusted_main(view.label(), &url, view.config().build.dev_url.as_ref())) {
                 invoke.resolver.reject("This window is not authorized to run that command.");
                 return true;
             }

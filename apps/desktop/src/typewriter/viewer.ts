@@ -16,6 +16,7 @@ const arrows: Record<string, [number, number]> = {
 type Mode = 'loading' | 'live' | 'static' | 'hidden';
 interface ViewerOptions {
   paused?: boolean;
+  sessions?: boolean;
   onMode(mode: Mode): void;
   onPress?(id: string, label: string): void;
 }
@@ -36,7 +37,7 @@ export function mountTypewriter(canvas: HTMLCanvasElement, options: ViewerOption
   const eventOptions = { signal: events.signal };
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const contrast = matchMedia('(forced-colors: active)');
-  const clock = new FloatClock();
+  const clock = options.sessions ? new FloatClock(3500, 1.4) : new FloatClock();
   const flick = new FlickSamples();
   const held = new Set<string>();
   const pulses = new Map<string, number>();
@@ -190,7 +191,7 @@ export function mountTypewriter(canvas: HTMLCanvasElement, options: ViewerOption
     attempted = true;
     try {
       renderer = createRenderer(canvas);
-      const loaded = await loadMachine(artwork.signal);
+      const loaded = await loadMachine(artwork.signal, options.sessions);
       if (artwork.signal.aborted) {
         loaded.dispose();
         return;
