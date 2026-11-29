@@ -6,7 +6,7 @@ import type { ReadingSettings } from './reading';
 afterEach(() => history.replaceState(null, '', location.pathname));
 
 it('does not load feeds until an explicit opt-in; shows successful headlines as text', async () => {
-  const preview = vi.fn(async () => ({ state: 'partial' as const, items: [{ title: '<strong>Headline</strong>', source: 'RSS', url: 'https://example.com/story' }] }));
+  const preview = vi.fn(async () => ({ state: 'partial' as const, items: [{ title: '<strong>Headline</strong>', source: 'RSS', url: 'https://example.com/story', mark: 'neutral' as const }] }));
   const save = vi.fn(async (settings: ReadingSettings) => settings);
   render(App, { readingBridge: {
     settings: async () => ({ enabled: false, feeds: [], page: null }),
@@ -59,7 +59,7 @@ it('collapses on confirmed work without moving focus and permits deliberate reop
   render(App, {
     readingBridge: {
       settings: async () => ({ enabled: true, feeds: [{ url: 'https://example.com/rss', name: '' }], page: null }),
-      preview: async () => ({ state: 'ready', items: [{ title: 'Headline', source: 'RSS', url: 'https://example.com/story' }] }),
+      preview: async () => ({ state: 'ready', items: [{ title: 'Headline', source: 'RSS', url: 'https://example.com/story', mark: 'neutral' }] }),
       save: vi.fn(), reset: vi.fn(), open, article: vi.fn(),
       onConfirmed: async (callback: () => void) => { onStarted = callback; return () => {}; },
     },
