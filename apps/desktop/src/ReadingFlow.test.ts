@@ -31,8 +31,7 @@ it('keeps Sessions usable and requires an explicit reset when Reading preference
   const save = vi.fn();
   const reset = vi.fn(async () => ({ enabled: false, feeds: [], page: null }))
     .mockRejectedValueOnce('Could not keep a copy of the original Reading settings.');
-  const openSessions = vi.fn(async () => {});
-  render(App, { openSessions, readingBridge: {
+  render(App, { readingBridge: {
     settings: async () => { throw 'reading_settings_recovery'; },
     preview, save, reset, open: vi.fn(), article: vi.fn(), onConfirmed: async () => () => {},
   } });
@@ -48,7 +47,7 @@ it('keeps Sessions usable and requires an explicit reset when Reading preference
   await fireEvent.click(screen.getByRole('button', { name: 'Quick switch' }));
   await fireEvent.click(screen.getByRole('menuitem', { name: 'Home' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Open sessions' }));
-  expect(openSessions).toHaveBeenCalledOnce();
+  expect(screen.getByRole('heading', { name: 'Sessions', level: 1 })).toBeTruthy();
   expect(reset).toHaveBeenCalledTimes(2);
   expect(save).not.toHaveBeenCalled();
   expect(preview).not.toHaveBeenCalled();
