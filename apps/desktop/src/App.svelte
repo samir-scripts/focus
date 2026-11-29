@@ -777,7 +777,10 @@
                   {#each [...dashboardDraft, ...dashboardModules.filter(module => !dashboardDraft?.includes(module))] as module, index (module)}
                     {@const visible = index < dashboardDraft.length}
                     <div class="dashboard-edit-row">
-                      <label><input type="checkbox" checked={visible} onchange={(event) => changeDashboard(module, event)} />{module}</label>
+                      <label class="preference">
+                        <input type="checkbox" checked={visible} onchange={(event) => changeDashboard(module, event)} />
+                        <span class="choice-mark" aria-hidden="true"></span>{module}
+                      </label>
                       <button type="button" class="outline" aria-label={`Move ${module} up`}
                         disabled={!visible || index === 0} onclick={(event) => changeDashboard(module, event, -1)}>↑</button>
                       <button type="button" class="outline" aria-label={`Move ${module} down`}
@@ -1273,10 +1276,9 @@
   .dashboard-header h1 { margin: 0; }
   .dashboard-header:not(.dashboard-editor-header) h1 { font-size: 14px; }
   .dashboard-editor-header { border-bottom: 1px solid var(--divider); padding-bottom: 16px; }
+  .dashboard-editor-header h1 { font: 800 34px/1.15 var(--font-display); }
   .dashboard-edit-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center;
     gap: 5px; padding-block: 12px; border-bottom: 1px solid var(--divider); }
-  .dashboard-edit-row label { display: flex; align-items: center; gap: 8px; min-height: 32px; }
-  .dashboard-edit-row input { margin: 0; accent-color: var(--accent); }
   .dashboard-edit-row button.outline { min-width: 30px; min-height: 32px; padding-inline: 4px; }
   .dashboard-edit-row button:disabled { opacity: .5; }
   .dashboard-actions .dashboard-save:not(:hover, :active) { background: var(--accent); color: var(--on-accent); }
@@ -1610,6 +1612,15 @@
     .preference input:focus-visible + .choice-mark { outline: 2px solid var(--accent); outline-offset: 3px; }
     .preference input:disabled + .choice-mark { opacity: .55; }
     .preference:has(input:disabled) { cursor: default; }
+  }
+  .dashboard-edit-row .preference { min-height: 32px; padding-inline: 0; font-size: inherit; }
+  .dashboard-edit-row .preference input { inline-size: 13px; block-size: 13px; }
+  @media (forced-colors: none) {
+    .dashboard-edit-row .choice-mark {
+      inline-size: 13px; block-size: 13px; border-radius: var(--radius-control); background: var(--canvas);
+    }
+    .dashboard-edit-row .preference input:checked + .choice-mark { border-color: var(--accent); background: var(--accent); }
+    .dashboard-edit-row .preference input:checked + .choice-mark::after { background: var(--on-accent); }
   }
 
   @media (min-width: 636px) {
