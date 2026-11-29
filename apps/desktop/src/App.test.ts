@@ -510,7 +510,7 @@ describe('desktop shell', () => {
     expect(screen.getByText('No browsers connected')).toBeTruthy();
     expect(screen.queryByRole('switch')).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Statistics' }));
-    expect(await screen.findByRole('heading', { name: 'No time recorded' })).toBeTruthy();
+    expect(await screen.findByText('Screen Time data is unavailable.')).toBeTruthy();
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     await fireEvent.click(screen.getByRole('link', { name: 'Browser setup' }));
     expect(await screen.findByRole('heading', { name: 'Browsers' })).toBeTruthy();
@@ -619,6 +619,43 @@ describe('desktop shell', () => {
     expect(screen.getByRole('button', { name: /^Dark palette/ }).textContent).toContain('Graphite & Clay');
   });
 
+  it('shows no qualified Screen Time or sample identities by default', async () => {
+    render(App);
+    await fireEvent.click(screen.getByRole('button', { name: 'Statistics' }));
+    expect(screen.getByText('Screen Time data is unavailable.')).toBeTruthy();
+    expect(screen.queryByRole('combobox', { name: 'Tracking fixture' })).toBeNull();
+    expect(screen.queryByText('Google Chrome')).toBeNull();
+  });
+
+  it('reviews app identities and nested site time without adding site minutes to the total', async () => {
+    vi.stubEnv('VITE_FOCUS_STATISTICS_REVIEW', '1');
+    try {
+      render(App);
+      await fireEvent.click(screen.getByRole('button', { name: 'Statistics' }));
+      const fixture = await screen.findByRole('combobox', { name: 'Tracking fixture' });
+      expect(screen.getByText('1h 48m')).toBeTruthy();
+      for (const [name, minutes] of [['Google Chrome', 62], ['Visual Studio Code', 34], ['Other apps', 12]]) {
+        const row = screen.getByText(name).closest('li')!;
+        expect(within(row).getByText(`${minutes} min`)).toBeTruthy();
+      }
+      const details = screen.getByRole('group', { name: 'Website detail within Google Chrome’s 62 min' });
+      expect(within(details).getByText('youtube.com · 12 min')).toBeTruthy();
+      expect(within(details).getByText('reddit.com · 8 min')).toBeTruthy();
+      for (const [value, copy] of [
+        ['off', 'Screen Time tracking is off.'],
+        ['empty', 'No time recorded yet.'],
+        ['revoked', 'Screen Time access was revoked.'],
+      ]) {
+        await fireEvent.change(fixture, { target: { value } });
+        expect(screen.getByText(copy)).toBeTruthy();
+        expect(screen.queryByText('1h 48m')).toBeNull();
+        expect(screen.queryByText('Google Chrome')).toBeNull();
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('disables illustrations across pages and keeps them off on restart', async () => {
     const shell = render(App);
     const open = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
@@ -629,8 +666,8 @@ describe('desktop shell', () => {
     expect(impression()).toBeNull();
     expect(screen.getByRole('img', { name: 'YouTube site mark' })).toBeTruthy();
     await open('Statistics');
-    expect(impression()).not.toBeNull();
-    expect(screen.getByRole('heading', { name: 'No time recorded' })).toBeTruthy();
+    expect(impression()).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Screen Time' })).toBeTruthy();
     await open('Settings');
     expect(impression()).toBeNull();
     await fireEvent.click(screen.getByRole('checkbox', { name: 'Print illustrations' }));

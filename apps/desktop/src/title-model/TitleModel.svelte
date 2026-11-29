@@ -41,15 +41,17 @@
     let frame = 0, wake = 0, lastPaint = -Infinity;
     let inView = false, running = false, available = true, holdUntil = 0;
     let drag: { pointer: number; x: number; y: number } | undefined;
-    let lastYaw = NaN, lastPitch = NaN;
+    let lastYaw = NaN, lastPitch = NaN, lastSand = -1;
     let theme = '';
 
     function paint(now: number) {
       const { yaw, pitch, bob } = motion.pose(now);
-      if (yaw !== lastYaw || pitch !== lastPitch) {
+      // Uses the illustration's active clock, not the user-controlled orbit.
+      const sand = model.hourglass ? Math.floor(motion.activeAge(now) * 6 / 1000) % 12 : 0;
+      if (yaw !== lastYaw || pitch !== lastPitch || sand !== lastSand) {
         if (renderer) {
           try {
-            renderer.draw(yaw, pitch);
+            renderer.draw(yaw, pitch, sand);
             live = true;
           } catch {
             useRest();
@@ -59,6 +61,7 @@
         }
         lastYaw = yaw;
         lastPitch = pitch;
+        lastSand = sand;
       }
       canvas.style.transform = running ? `translateY(${bob}px)` : '';
     }
@@ -105,7 +108,7 @@
       live = available = false;
       release();
       try {
-        rested = drawRest(still, model.mesh, titleInks(slot, model.materials));
+        rested = drawRest(still, model.mesh, titleInks(slot, model.materials), model.hourglass);
       } catch {
         rested = false;
       }
@@ -131,7 +134,7 @@
           lastYaw = NaN;
           try {
             if (renderer) renderer.theme(inks);
-            else rested = drawRest(still, model.mesh, inks);
+            else rested = drawRest(still, model.mesh, inks, model.hourglass);
           } catch {
             useRest();
           }
