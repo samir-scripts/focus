@@ -482,8 +482,10 @@
     quickMenu?.querySelector<HTMLButtonElement>(last ? 'button:last-child' : 'button:first-child')?.focus();
   }
   function toggleQuick() {
-    if (quickOpen) quickOpen = false;
-    else void openQuick();
+    if (quickOpen) {
+      quickOpen = false;
+      mark?.focus();
+    } else void openQuick();
   }
   function quickTriggerKey(event: KeyboardEvent) {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;

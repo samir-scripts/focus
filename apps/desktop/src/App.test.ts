@@ -129,6 +129,17 @@ describe('desktop shell', () => {
     expect(location.hash).toBe('');
   });
 
+  it('returns focus to the mark when a second click closes Quick switch', async () => {
+    render(App);
+    const mark = screen.getByRole('button', { name: 'Quick switch' });
+    await fireEvent.click(mark, { detail: 1 });
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Home' }));
+    // WebKit does not have to focus a button before dispatching its click.
+    await fireEvent.click(mark, { detail: 1 });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(mark);
+  });
+
   it('does not dispatch a second Grace start while waiting or claim success without acceptance', async () => {
     const { promise, resolve } = Promise.withResolvers<'unconfirmed'>();
     let calls = 0;
