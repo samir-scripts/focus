@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Preview, ReadingSettings } from './reading';
+  import './reading-marks.css';
 
   let { settings, collapsed, error, setup, expand, load, open, article }: {
     settings?: ReadingSettings; collapsed: boolean; error?: 'load' | 'recovery';
@@ -59,7 +60,9 @@
         {#if preview.items.length}
           <ul>
             {#each preview.items as item (item.url)}
-              <li><button type="button" onclick={() => act(() => article(item.url))}>{item.title}</button><small>{item.source}</small></li>
+              <li class="reading-headline" data-mark={item.mark}>
+                <div><button type="button" onclick={() => act(() => article(item.url))}>{item.title}</button><small>{item.source}</small></div>
+              </li>
             {/each}
           </ul>
         {/if}
@@ -76,7 +79,7 @@
   p { margin: 6px 0; }
   .destination { overflow-wrap: anywhere; }
   ul { list-style: none; padding: 0; }
-  li { border-block-start: 1px solid var(--divider); padding-block: 8px; overflow-wrap: anywhere; }
+  li { display: grid; grid-template-columns: 1.25em minmax(0, 1fr); column-gap: 0.65em; align-items: start; border-block-start: 1px solid var(--divider); padding-block: 8px; overflow-wrap: anywhere; }
   small { display: block; margin-block-start: 4px; color: var(--muted); }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; }
   button { background: var(--surface); color: var(--ink); border: 1px solid var(--ink); border-radius: var(--radius-control); font: inherit; padding: 5px 9px; text-align: start; }
