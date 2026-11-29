@@ -60,15 +60,16 @@ it('waits for schedules, edits the earliest future start, and refreshes after sa
     { schedule: { ...earlier, id: 'elapsed' }, nextAt: 1, outcome: null },
     { schedule: earlier, nextAt: at, outcome: null },
   ]);
-  await fireEvent.click(await screen.findByRole('button', { name: 'Edit schedule' }));
+  expect(await screen.findByRole('heading', { name: /Next start.*10:25/ })).toBeTruthy();
+  await fireEvent.click(await screen.findByRole('button', { name: /^Edit .*10:25.*UTC$/ }));
   const dialog = within(screen.getByRole('dialog'));
   expect(dialog.getByLabelText('Time')).toHaveProperty('value', '10:25');
   const save = dialog.getByRole('button', { name: /save/i });
   await waitFor(() => expect(save).toHaveProperty('disabled', false));
   await fireEvent.click(save);
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  const edit = screen.getByRole('button', { name: 'Edit schedule' });
-  expect(document.activeElement).toBe(edit);
+  const edit = screen.getByRole('button', { name: /^Edit .*11:25.*UTC$/ });
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'New schedule' })));
   await fireEvent.click(edit);
   expect(within(screen.getByRole('dialog')).getByLabelText('Time')).toHaveProperty('value', '11:25');
 });
@@ -89,7 +90,7 @@ it('returns focus to New schedule when the focused Edit schedule disappears afte
     }
   });
   render(HomeSchedules, { sessions: true });
-  const edit = await screen.findByRole('button', { name: 'Edit schedule' });
+  const edit = await screen.findByRole('button', { name: /^Edit / });
   await fireEvent.click(edit);
   const save = within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' });
   await waitFor(() => expect(save).toHaveProperty('disabled', false));

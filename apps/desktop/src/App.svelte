@@ -20,6 +20,9 @@
   import graceMark from './assets/grace-mark.svg';
   import HomeTypewriter from './typewriter/HomeTypewriter.svelte';
   import HomeSchedules from './HomeSchedules.svelte';
+  import SessionsHistory from './SessionsHistory.svelte';
+  const reviewWeek = import.meta.env.DEV && import.meta.env.VITE_FOCUS_SESSIONS_REVIEW === '1'
+    ? import('./sessionsReviewFixture').then(module => module.sessionReviewWeek) : undefined;
   import typewriterStill from './typewriter/assets/rest.png';
   import ReadingPanel from './ReadingPanel.svelte';
   import ReadingSetup from './ReadingSetup.svelte';
@@ -427,7 +430,9 @@
     if (page === 'Sites') history.replaceState({
       ...history.state, page, siteId, settingsReturnSite: fromSite,
     }, '');
-    else if (page === 'Home') history.replaceState({ ...history.state, sessionsFromHomeAction: event.currentTarget === sessionsOpen }, '');
+    if (next === 'Sessions') history.replaceState({
+      ...history.state, sessionsReturn: event.currentTarget === sessionsOpen ? 'home-action' : 'quick-switch',
+    }, '');
     returnSite = fromSite ?? (next === 'Settings' ? returnSite : undefined);
     const fromSelector = event.currentTarget instanceof HTMLSelectElement;
     revealPage = event instanceof MouseEvent && event.detail > 0;
@@ -467,7 +472,8 @@
     quickOpen = false;
     await tick();
     if (returning) (browserSettingsTrigger ?? heading)?.focus();
-    else if (destination === 'Home' && history.state?.sessionsFromHomeAction) sessionsOpen?.focus();
+    else if (destination === 'Home' && history.state?.sessionsReturn === 'home-action') sessionsOpen?.focus();
+    else if (history.state?.sessionsReturn === 'quick-switch') mark?.focus();
     else heading?.focus();
   }
   let mark = $state<HTMLButtonElement>();
@@ -633,7 +639,7 @@
         {/each}
       </nav>
     {/if}
-    <main class:home={page === 'Home'}>
+    <main class:home={page === 'Home'} class:sessions-main={page === 'Sessions'}>
       {#if browserError || actionError}
         <p class="browser-error" role="alert">{browserError || actionError}</p>
       {/if}
@@ -662,7 +668,11 @@
               </div>
           {:else if page === 'Sessions'}
             <div class="sessions-page">
-              <h1 class="toner-type" tabindex="-1" bind:this={heading}>Sessions</h1>
+              <div class="sessions-title">
+                {#if appearance.printIllustrations}<HomeTypewriter sessions paused={appearance.tonerPaused} />{/if}
+                <h1 class="toner-type" tabindex="-1" bind:this={heading}>Sessions</h1>
+                {#if reviewWeek}<small>Sample data</small>{/if}
+              </div>
               <HomeSchedules sessions>
                 {#snippet launch()}
                   <button class="launch-action dashboard-control" type="button" aria-disabled={launchPending} onclick={launchGrace}>
@@ -670,14 +680,8 @@
                   </button>
                   <p class="launch-status" role="status">{launchPending ? 'Waiting for Grace…' : launchOutcome ? graceMessage[launchOutcome] : ''}</p>
                 {/snippet}
-                {#snippet artwork()}
-                  {#if appearance.printIllustrations}<HomeTypewriter paused={appearance.tonerPaused} />{/if}
-                {/snippet}
                 {#snippet history()}
-                  <section class="previous-sessions dashboard-rule" aria-labelledby="previous-sessions-heading">
-                    <h2 id="previous-sessions-heading">Previous sessions</h2>
-                    <p>Session history is unavailable.</p>
-                  </section>
+                  {#await reviewWeek then week}<SessionsHistory {week} paused={appearance.tonerPaused} />{/await}
                 {/snippet}
               </HomeSchedules>
             </div>
@@ -1207,13 +1211,17 @@
     .dashboard-side { border-inline-end: 0; padding-inline-end: 0; }
   }
   @media (forced-colors: active) { .typewriter-still { display: none; } }
-  .page.sessions-layout { max-width: none; }
-  .sessions-page h1 { font: 800 36px/1.05 var(--font-display); margin: 0 0 15px; }
-  .previous-sessions { border-top: 1px solid var(--edge); padding-block: 10px; }
-  .previous-sessions h2 { font-size: 19px; margin: 0; }
-  .previous-sessions p { margin: 12px 0 0; }
+  .page.sessions-layout { max-width: 952px; margin-inline: auto; }
+  main.sessions-main { padding-top: 11px; }
+  .sessions-title { box-sizing: border-box; display: flex; align-items: center; gap: 13px; min-height: 78px; padding-bottom: 8px; }
+  .sessions-page h1 { font: 800 38px/1 var(--font-display); margin: 0; }
+  .sessions-title small { margin-inline-start: auto; color: var(--accent); font-size: 12px; }
+  @media (max-width: 635px) {
+    .sessions-title { min-height: 56px; }
+    .sessions-page h1 { font-size: 32px; }
+  }
   .launch-action {
-    min-height: 33px;
+    min-height: 29px;
     padding: 4px 9px;
     border: 1px solid var(--accent);
     border-radius: var(--radius-control);
