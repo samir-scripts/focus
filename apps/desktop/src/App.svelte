@@ -96,6 +96,62 @@
   let launchPending = $state(false);
   let launchOutcome = $state<GraceOutcome>();
   let sessionsOpen = $state<HTMLButtonElement>();
+
+  const dashboardKey = 'focus.dashboardLayout';
+  const dashboardModules = ['Calendar', 'Sessions', 'Reading', 'Screen Time'] as const;
+  type DashboardModule = typeof dashboardModules[number];
+  const defaultDashboard = dashboardModules.slice(0, 3);
+  function loadDashboard(): DashboardModule[] {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(dashboardKey) ?? 'null');
+      if (Array.isArray(saved)) {
+        const modules = [...new Set(saved.filter((item): item is DashboardModule => dashboardModules.some(module => item === module)))];
+        if (!saved.length || modules.length) return modules;
+      }
+    } catch { /* Fall back to the default on invalid or unavailable storage. */ }
+    return defaultDashboard;
+  }
+  let dashboardLayout = $state.raw(loadDashboard());
+  let dashboardDraft = $state.raw<DashboardModule[] | null>(null);
+  let dashboardTrigger = $state<HTMLButtonElement>();
+  let classicDashboard = $derived(dashboardLayout.length === defaultDashboard.length &&
+    defaultDashboard.every((module, index) => dashboardLayout[index] === module));
+
+  async function editDashboard() {
+    dashboardDraft = [...dashboardLayout];
+    await tick();
+    heading?.focus();
+  }
+
+  async function closeDashboard(save: boolean) {
+    if (save && dashboardDraft) {
+      localStorage.setItem(dashboardKey, JSON.stringify(dashboardDraft));
+      dashboardLayout = dashboardDraft;
+    }
+    dashboardDraft = null;
+    await tick();
+    dashboardTrigger?.focus();
+  }
+
+  async function changeDashboard(module: DashboardModule, event: Event, direction?: -1 | 1) {
+    if (!dashboardDraft) return;
+    const control = event.currentTarget as HTMLButtonElement | HTMLInputElement;
+    const row = control.closest('.dashboard-edit-row');
+    const next = [...dashboardDraft];
+    const index = next.indexOf(module);
+    if (direction === undefined) {
+      if (index === -1) next.push(module);
+      else next.splice(index, 1);
+    } else {
+      const target = index + direction;
+      if (index < 0 || target < 0 || target >= next.length) return;
+      [next[index], next[target]] = [next[target], next[index]];
+    }
+    dashboardDraft = next;
+    await tick();
+    if (control.disabled) row?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    else control.focus();
+  }
   let browserState = $state.raw<BrowserState>();
   let siteId = $state<string>(history.state?.siteId ?? curatedSites[0].id);
   let libraryList: HTMLUListElement | undefined = $state();
@@ -440,6 +496,7 @@
     revealPage = event instanceof MouseEvent && event.detail > 0;
     revealSite = false;
     openPalette = null;
+    dashboardDraft = null;
     page = next;
     category = nextCategory;
     const hash = next === 'Sessions' ? '#sessions' : next === 'Settings'
@@ -468,13 +525,14 @@
     revealPage = false;
     revealSite = false;
     openPalette = null;
+    dashboardDraft = null;
     if (destination === 'Sites' && nextSite) siteId = nextSite;
     page = destination;
     category = next ?? 'appearance';
     quickOpen = false;
     await tick();
     if (returning) (browserSettingsTrigger ?? heading)?.focus();
-    else if (destination === 'Home' && history.state?.sessionsReturn === 'home-action') sessionsOpen?.focus();
+    else if (destination === 'Home' && history.state?.sessionsReturn === 'home-action') (sessionsOpen ?? heading)?.focus();
     else if (history.state?.sessionsReturn === 'quick-switch') mark?.focus();
     else heading?.focus();
   }
@@ -556,13 +614,22 @@
             <button type="button" role="menuitem" tabindex="-1" aria-current={page === entry ? 'page' : undefined} onclick={(event) => {
               quickOpen = false;
               mark?.focus();
-              if (entry === 'Reading') {
-                void showReading().catch(() => { void openPage('Home', event); });
+              if (entry === 'Home' && dashboardDraft) {
+                dashboardDraft = null;
+                void tick().then(() => heading?.focus());
                 return;
               }
-              if (entry === 'Calendar') {
-                void openPage('Home', event).then(() => {
-                  document.querySelector<HTMLElement>('.dashboard-calendar h2:not(header[hidden] h2)')?.focus();
+              if (entry === 'Reading' && dashboardLayout.includes('Reading')) {
+                void showReading().catch(() => { void openPage('Home', event).then(() => heading?.focus()); });
+                return;
+              }
+              if (entry === 'Calendar' || entry === 'Reading') {
+                dashboardDraft = null;
+                void openPage('Home', event).then(async () => {
+                  await tick();
+                  const calendar = entry === 'Calendar'
+                    ? document.querySelector<HTMLElement>('.dashboard-calendar h2:not(header[hidden] h2)') : null;
+                  (calendar ?? heading)?.focus();
                 });
                 return;
               }
@@ -641,6 +708,18 @@
         {/each}
       </nav>
     {/if}
+    {#snippet screenTimeHeading()}
+      <div class="statistics-title screen-time-title">
+        {#if appearance.printIllustrations}
+          {#await loadStatisticsModels() then { hourglassModel }}
+            <TitleModel model={hourglassModel} label="Screen Time hourglass"
+              illustrations={appearance.printIllustrations} paused={appearance.tonerPaused}
+              themeKey={`${appearance.mode}:${appearance.light}:${appearance.dark}`} />
+          {/await}
+        {/if}
+        <h2>Screen Time</h2>
+      </div>
+    {/snippet}
     <main class:home={page === 'Home'} class:sessions-main={page === 'Sessions'}>
       {#if browserError || actionError}
         <p class="browser-error" role="alert">{browserError || actionError}</p>
@@ -650,10 +729,10 @@
           class:statistics-page={page === 'Statistics'}
           class:reveal={revealPage && (page === 'Settings' || page === 'Sessions')}>
           {#if page === 'Home'}
-              <div class="dashboard">
-                <h1 class="dashboard-title" tabindex="-1" bind:this={heading}>Home</h1>
-                <div class="dashboard-side">
-                {#if isTauri()}<div class="dashboard-calendar"><HomeSchedules calendar /></div>{/if}
+            {#snippet dashboardModule(module: DashboardModule)}
+              {#if module === 'Calendar' && isTauri()}
+                <div class="dashboard-calendar"><HomeSchedules calendar /></div>
+              {:else if module === 'Sessions'}
                 <section class="sessions-summary dashboard-rule" aria-labelledby="sessions-summary-heading">
                   <h2 id="sessions-summary-heading">Sessions</h2>
                   {#if appearance.printIllustrations}
@@ -662,13 +741,69 @@
                   <button type="button" class="dashboard-control sessions-open" bind:this={sessionsOpen}
                     onclick={(event) => openPage('Sessions', event)}>Open sessions</button>
                 </section>
+              {:else if module === 'Reading' && readingBridge}
+                <ReadingPanel settings={readingSettings} collapsed={readingCollapsed} error={readingError}
+                  setup={(event) => openPage('Settings', event, 'reading')} expand={() => readingCollapsed = false}
+                  load={readingBridge.preview} open={showReading} article={readingBridge.article} />
+              {:else if module === 'Screen Time'}
+                <section class="dashboard-rule dashboard-screen-time" aria-label="Screen Time">
+                  {#if reviewStatistics}
+                    {#await reviewStatistics() then { default: Review }}
+                      <Review heading={screenTimeHeading} />
+                    {/await}
+                  {:else}
+                    {@render screenTimeHeading()}
+                    <p>Screen Time data is unavailable.</p>
+                  {/if}
+                  <button type="button" class="dashboard-control" onclick={(event) => openPage('Statistics', event)}>Open Statistics</button>
+                </section>
+              {/if}
+            {/snippet}
+            <div class="dashboard">
+              {#if dashboardDraft}
+                <header class="dashboard-header dashboard-editor-header">
+                  <h1 class="toner-type" tabindex="-1" bind:this={heading}>Edit dashboard</h1>
+                  <div class="dashboard-actions">
+                    <button type="button" class="outline dashboard-save" onclick={() => closeDashboard(false)}>Cancel</button>
+                    <button type="button" class="outline dashboard-save" onclick={() => closeDashboard(true)}>Save</button>
+                  </div>
+                </header>
+                <div class="dashboard-edit-list">
+                  {#each [...dashboardDraft, ...dashboardModules.filter(module => !dashboardDraft?.includes(module))] as module, index (module)}
+                    {@const visible = index < dashboardDraft.length}
+                    <div class="dashboard-edit-row">
+                      <label><input type="checkbox" checked={visible} onchange={(event) => changeDashboard(module, event)} />{module}</label>
+                      <button type="button" class="outline" aria-label={`Move ${module} up`}
+                        disabled={!visible || index === 0} onclick={(event) => changeDashboard(module, event, -1)}>↑</button>
+                      <button type="button" class="outline" aria-label={`Move ${module} down`}
+                        disabled={!visible || index === dashboardDraft.length - 1} onclick={(event) => changeDashboard(module, event, 1)}>↓</button>
+                    </div>
+                  {/each}
                 </div>
-                {#if readingBridge}
-                  <ReadingPanel settings={readingSettings} collapsed={readingCollapsed} error={readingError}
-                    setup={(event) => openPage('Settings', event, 'reading')} expand={() => readingCollapsed = false}
-                    load={readingBridge.preview} open={showReading} article={readingBridge.article} />
+              {:else}
+                <header class="dashboard-header">
+                  <h1 tabindex="-1" bind:this={heading}>Home</h1>
+                  <button type="button" class="outline" bind:this={dashboardTrigger} onclick={editDashboard}>Edit dashboard</button>
+                </header>
+                {#if classicDashboard}
+                  <div class="dashboard-classic">
+                    <div class="dashboard-side">
+                      {@render dashboardModule('Calendar')}
+                      {@render dashboardModule('Sessions')}
+                    </div>
+                    {@render dashboardModule('Reading')}
+                  </div>
+                {:else if dashboardLayout.length}
+                  <div class="dashboard-flow">
+                    {#each dashboardLayout as module (module)}
+                      {@render dashboardModule(module)}
+                    {/each}
+                  </div>
+                {:else}
+                  <p>Your dashboard is empty. Choose modules in Edit dashboard.</p>
                 {/if}
-              </div>
+              {/if}
+            </div>
           {:else if page === 'Sessions'}
             <div class="sessions-page">
               <div class="sessions-title">
@@ -791,18 +926,6 @@
               {/if}
               <h1 tabindex="-1" bind:this={heading}>Statistics</h1>
             </header>
-            {#snippet screenTimeHeading()}
-              <div class="statistics-title screen-time-title">
-                {#if appearance.printIllustrations}
-                  {#await loadStatisticsModels() then { hourglassModel }}
-                    <TitleModel model={hourglassModel} label="Screen Time hourglass"
-                      illustrations={appearance.printIllustrations} paused={appearance.tonerPaused}
-                      themeKey={`${appearance.mode}:${appearance.light}:${appearance.dark}`} />
-                  {/await}
-                {/if}
-                <h2>Screen Time</h2>
-              </div>
-            {/snippet}
             <section class="details" aria-label="Screen Time">
               {#if reviewStatistics}
                 {#await reviewStatistics() then { default: Review }}
@@ -1139,13 +1262,31 @@
 
   main.home { padding: 0; }
   .home-page { max-width: none; background: transparent; }
-  .dashboard { display: grid; grid-template-columns: minmax(210px, 30%) minmax(0, 1fr); gap: 20px; padding: 24px; }
-  .dashboard-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .dashboard { display: grid; gap: 18px; padding: 18px 24px 24px; max-width: 1112px; margin-inline: auto; }
+  .dashboard-header, .dashboard-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .dashboard-header { justify-content: space-between; }
+  .dashboard-header h1 { margin: 0; }
+  .dashboard-header:not(.dashboard-editor-header) h1 { font-size: 14px; }
+  .dashboard-editor-header { border-bottom: 1px solid var(--divider); padding-bottom: 16px; }
+  .dashboard-edit-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center;
+    gap: 5px; padding-block: 12px; border-bottom: 1px solid var(--divider); }
+  .dashboard-edit-row label { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+  .dashboard-edit-row input { margin: 0; accent-color: var(--accent); }
+  .dashboard-edit-row button.outline { min-width: 30px; min-height: 32px; padding-inline: 4px; }
+  .dashboard-edit-row button:disabled { opacity: .5; }
+  .dashboard-actions .dashboard-save:not(:hover, :active) { background: var(--accent); color: var(--on-accent); }
+  .dashboard-actions .dashboard-save { min-height: 32px; }
+  .dashboard-classic, .dashboard-flow { display: grid; gap: 20px; align-items: start; }
+  .dashboard-classic { grid-template-columns: minmax(210px, 30%) minmax(0, 1fr); }
+  .dashboard-flow { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-screen-time { padding-top: 12px; }
   .dashboard-side { display: grid; min-width: 0; align-content: start; gap: 16px; border-inline-end: 1px solid var(--divider); padding-inline-end: 18px; background: var(--canvas); }
-  .dashboard:has(:global(.planner-open)) { grid-template-columns: minmax(0, 1fr); }
-  .dashboard:has(:global(.planner-open)) > :global(:not(.dashboard-side)),
-  .dashboard:has(:global(.planner-open)) .sessions-summary { display: none; }
-  .dashboard:has(:global(.planner-open)) .dashboard-side { border-inline-end: 0; padding-inline-end: 0; }
+  .dashboard-classic:has(:global(.planner-open)) { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-classic:has(:global(.planner-open)) > :global(:not(.dashboard-side)),
+  .dashboard-classic:has(:global(.planner-open)) .sessions-summary,
+  .dashboard-flow:has(:global(.planner-open)) > :global(:not(.dashboard-calendar)),
+  .dashboard:has(:global(.planner-open)) .dashboard-header { display: none; }
+  .dashboard-classic:has(:global(.planner-open)) .dashboard-side { border-inline-end: 0; padding-inline-end: 0; }
   .sessions-summary { display: grid; justify-items: start; gap: 8px; padding-top: 12px; }
   .dashboard :global(.dashboard-rule) {
     position: relative;
@@ -1234,7 +1375,7 @@
   }
   .typewriter-still { image-rendering: pixelated; }
   @media (max-width: 635px) {
-    .dashboard { grid-template-columns: minmax(0, 1fr); }
+    .dashboard-classic { grid-template-columns: minmax(0, 1fr); }
     .dashboard-side { border-inline-end: 0; padding-inline-end: 0; }
   }
   @media (forced-colors: active) { .typewriter-still { display: none; } }
