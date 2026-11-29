@@ -1,6 +1,13 @@
 import { expect, it, vi } from 'vitest';
 import { drawRest, titleInks } from './pixels';
 
+it('blends the approved book paper from the active surface and ink colors', () => {
+  const element = document.createElement('canvas');
+  element.style.cssText = '--canvas:#ffffff;--surface:#f0f0f0;--ink:#000000';
+  const inks = titleInks(element, [['--surface', '--ink', .23]]);
+  expect(inks[3]).toEqual([185, 185, 185]);
+});
+
 it('renders a triangle using the third material in the software still', () => {
   const canvas = document.createElement('canvas');
   canvas.style.cssText = '--canvas:#000000;--surface:#000000;--accent:#ff0000;--secondary:#0000ff;--third:#00ff00';

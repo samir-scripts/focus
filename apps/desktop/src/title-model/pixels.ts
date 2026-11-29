@@ -1,10 +1,13 @@
 const size = 56;
 
+type ThemeColor = `--${string}`;
+type TitleMaterial = ThemeColor | readonly [ThemeColor, ThemeColor, number];
+
 export interface TitleMesh {
   /** Packed triangle vertices: x, y, z, zero-based material index (same for all three vertices). */
   readonly mesh: Float32Array;
-  /** One inherited #RRGGBB custom property per material, in mesh index order. */
-  readonly materials: readonly [`--${string}`, ...`--${string}`[]];
+  /** Inherited #RRGGBB colors or sRGB blends, in mesh index order. */
+  readonly materials: readonly [TitleMaterial, ...TitleMaterial[]];
 }
 
 function meshFit(mesh: Float32Array) {
@@ -28,10 +31,10 @@ export function titleInks(element: HTMLElement, materials: TitleMesh['materials'
   };
   const paper = rgb('--canvas');
   const light = rgb(style.colorScheme === 'dark' ? '--ink' : '--surface');
-  return materials.flatMap(name => {
-    const base = rgb(name);
+  return materials.flatMap(material => {
     // Keep white logo fills opaque and recognizably white on dark paper.
-    if (name === '--site-white') return [218, 228, 238, 248, 255].map((v): Color => [v, v, v]);
+    if (material === '--site-white') return [218, 228, 238, 248, 255].map((v): Color => [v, v, v]);
+    const base = typeof material === 'string' ? rgb(material) : mix(rgb(material[0]), rgb(material[1]), material[2]);
     return [mix(paper, base, .15), mix(paper, base, .43), mix(base, paper, .14), base, mix(base, light, .40)];
   });
 }

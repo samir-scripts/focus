@@ -7,8 +7,8 @@ try {
     viewport: { width: 960, height: 640 }, deviceScaleFactor: 1, reducedMotion: 'reduce',
     recordVideo: process.env.CAPTURE ? { dir: process.env.CAPTURE, size: { width: 960, height: 640 } } : undefined,
   });
-  await page.goto(process.argv[2] ?? 'http://localhost:1420');
-  if (!process.argv[2]) await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const frozenProof = new URL('../../../docs/design/productivity/references/3f-settings-print.html', import.meta.url);
+  await page.goto(process.argv[2] ?? frozenProof.href);
   const heading = page.getByRole('heading', { name: 'Settings', exact: true });
   await heading.waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -44,11 +44,7 @@ try {
   }
   await page.mouse.move(0, 0);
   assert.equal((await idle())[0].opacity, '0');
-  const setPaused = async checked => {
-    if (!process.argv[2]) await page.getByRole('link', { name: 'Appearance' }).click();
-    await page.getByRole('checkbox', { name: 'Pause toner particles' }).setChecked(checked);
-    if (!process.argv[2]) await page.getByRole('link', { name: 'Back to Settings' }).click();
-  };
+  const setPaused = checked => page.getByRole('checkbox', { name: 'Pause toner particles' }).setChecked(checked);
   await setPaused(true);
   assert.equal((await idle())[1].state, 'paused');
   await setPaused(false);

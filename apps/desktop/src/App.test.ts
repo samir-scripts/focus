@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import type { Accessibility, EntryPolicy } from '../../extension/src/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from './App.svelte';
+import { nativeBrowserBridge, type BrowserState } from './browser';
 import { mountTypewriter } from './typewriter/viewer';
 
 vi.mock('./typewriter/viewer', () => ({ mountTypewriter: vi.fn() }));
@@ -449,6 +450,39 @@ describe('desktop shell', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Back to site' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Reddit' })).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Browser settings' }));
+  });
+
+  it('clears the Settings return context when a browser opens the desktop', async () => {
+    let nextOpen: BrowserState['open'] = null;
+    render(App, { browserBridge: {
+      ...nativeBrowserBridge,
+      state: async () => {
+        const open = nextOpen;
+        nextOpen = null;
+        return {
+          revision: 1, hideShorts: false, accessibility: { holdSeconds: 15, twoStepConfirmation: false },
+          sites: [], pending: [], profiles: [], open,
+        };
+      },
+      scan: async () => ({ supported: true, targets: [] }),
+    } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Sites' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Reddit' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Browser settings' }));
+    expect(screen.getByRole('button', { name: 'Back to site' })).toBeTruthy();
+
+    nextOpen = { siteId: 'instagram' };
+    await screen.findByRole('heading', { level: 1, name: 'Instagram' }, { timeout: 2000 });
+    expect(location.hash).toBe('');
+    expect(history.state).toBeNull();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Browser settings' }));
+    expect(screen.getByRole('button', { name: 'Back to site' })).toBeTruthy();
+    nextOpen = { siteId: null };
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Back to site' })).toBeNull(), { timeout: 2000 });
+    expect(screen.getByRole('heading', { level: 1, name: 'Browser setup' })).toBeTruthy();
+    expect(location.hash).toBe('#settings/browser');
+    expect(history.state).toBeNull();
   });
 
   it('starts at system appearance, retains a choice across remount and can return to system', async () => {
