@@ -16,19 +16,21 @@
   const browser = apps[0];
   const total = apps.reduce((minutes, app) => minutes + app.minutes, 0);
   const detail = $props.id();
-  let { heading }: { heading: import('svelte').Snippet } = $props();
+  let { heading, compact = false }: { heading: import('svelte').Snippet; compact?: boolean } = $props();
 </script>
 
 <div class="review-heading">
   {@render heading()}
   <div class="controls">
     <small>Sample data · development only</small>
-    <label for={`${detail}-state`}>Tracking fixture</label>
-    <select id={`${detail}-state`} bind:value={state}>
-      {#each Object.entries(states) as [value, label] (value)}
-        <option {value}>{label}</option>
-      {/each}
-    </select>
+    {#if !compact}
+      <label for={`${detail}-state`}>Tracking fixture</label>
+      <select id={`${detail}-state`} bind:value={state}>
+        {#each Object.entries(states) as [value, label] (value)}
+          <option {value}>{label}</option>
+        {/each}
+      </select>
+    {/if}
   </div>
 </div>
 {#if state === 'populated'}
@@ -45,6 +47,7 @@
       </li>
     {/each}
   </ul>
+  {#if !compact}
   <div role="group" aria-labelledby={detail}>
     <small id={detail}>Website detail within {browser.name}’s {browser.minutes} min</small>
     <ul class="sites" role="list">
@@ -53,6 +56,7 @@
       {/each}
     </ul>
   </div>
+  {/if}
 {:else}
   <p role="status">{messages[state]}</p>
 {/if}
