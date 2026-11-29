@@ -2,7 +2,7 @@
   import { onMount, tick } from 'svelte';
   import SiteMark from '@focus/ui/SiteMark.svelte';
   import TypewriterMark from '@focus/ui/TypewriterMark.svelte';
-  import { invoke, isTauri } from '@tauri-apps/api/core';
+  import { isTauri } from '@tauri-apps/api/core';
   import { palettes, readAppearance, saveAppearance, type Mode, type Palette, type PaletteMode } from './appearance';
   import PrintImpression from './PrintImpression.svelte';
   import { sites as curatedSites } from './sites';
@@ -20,6 +20,9 @@
   import graceMark from './assets/grace-mark.svg';
   import HomeTypewriter from './typewriter/HomeTypewriter.svelte';
   import HomeSchedules from './HomeSchedules.svelte';
+  import SessionsHistory from './SessionsHistory.svelte';
+  const reviewWeek = import.meta.env.DEV && import.meta.env.VITE_FOCUS_SESSIONS_REVIEW === '1'
+    ? import('./sessionsReviewFixture').then(module => module.sessionReviewWeek) : undefined;
   import typewriterStill from './typewriter/assets/rest.png';
   import ReadingPanel from './ReadingPanel.svelte';
   import ReadingSetup from './ReadingSetup.svelte';
@@ -37,14 +40,10 @@
   let {
     browserBridge = isTauri() ? nativeBrowserBridge : null,
     startGrace = isTauri() ? startGraceSession : null,
-    sessionsWindow = false,
-    openSessions = isTauri() ? () => invoke<void>('open_sessions') : undefined,
     readingBridge = isTauri() ? reading : undefined,
   }: {
     browserBridge?: BrowserBridge | null;
     startGrace?: (() => Promise<GraceOutcome>) | null;
-    sessionsWindow?: boolean;
-    openSessions?: () => Promise<void>;
     readingBridge?: typeof reading;
   } = $props();
 
@@ -61,7 +60,7 @@
     { value: 'light', label: 'Light' },
     { value: 'dark', label: 'Dark' },
   ] as const;
-  type Page = 'Home' | (typeof pages)[number];
+  type Page = 'Home' | 'Sessions' | (typeof pages)[number];
   const paletteModes = [
     { value: 'light', label: 'Light palette' },
     { value: 'dark', label: 'Dark palette' },
@@ -85,12 +84,18 @@
   let category = $state<Category>(settingsRoute() ?? 'appearance');
   let returnSite = $state<string | undefined>(history.state?.settingsFromSite);
   let browserSettingsTrigger = $state<HTMLButtonElement>();
-  let page = $state<Page>(settingsRoute() === undefined ? 'Home' : 'Settings');
+  function routePage(): Page {
+    if (settingsRoute()) return 'Settings';
+    if (location.hash === '#sessions') return 'Sessions';
+    if (location.hash) return 'Home';
+    return history.state?.page === 'Sites' || history.state?.page === 'Statistics' ? history.state.page : 'Home';
+  }
+  let page = $state<Page>(routePage());
   let launchPending = $state(false);
   let launchOutcome = $state<GraceOutcome>();
-  let sessionsError = $state(false);
+  let sessionsOpen = $state<HTMLButtonElement>();
   let browserState = $state.raw<BrowserState>();
-  let siteId = $state(curatedSites[0].id);
+  let siteId = $state<string>(history.state?.siteId ?? curatedSites[0].id);
   let libraryList: HTMLUListElement | undefined = $state();
   let sites = $derived([...curatedSites, ...(browserState?.sites ?? [])
     .filter((entry) => entry.id.startsWith('custom:'))
@@ -160,7 +165,7 @@
         returnSite = undefined;
         page = target ? 'Sites' : 'Settings';
         if (!target) category = 'browser';
-        history.replaceState(null, '', target ? location.pathname + location.search : '#settings/browser');
+        history.replaceState(target ? { page: 'Sites', siteId } : null, '', target ? location.pathname + location.search : '#settings/browser');
         if (target) await focusSiteSelection();
         else {
           await tick();
@@ -372,20 +377,13 @@
     }
   }
 
-  async function showSessions() {
-    if (!openSessions) return;
-    sessionsError = false;
-    try { await openSessions(); }
-    catch { sessionsError = true; }
-  }
-
   let readingSettings = $state<ReadingSettings>();
   let readingError = $state<'load' | 'recovery'>();
   let resettingReading = $state(false);
   let readingResetError = $state('');
   let readingCollapsed = $state(false);
   $effect(() => {
-    const bridge = sessionsWindow ? undefined : readingBridge;
+    const bridge = readingBridge;
     if (!bridge) return;
     let mounted = true;
     let unlisten: (() => void) | undefined;
@@ -429,7 +427,12 @@
     const fromSite = page === 'Sites' && next === 'Settings' && nextCategory === 'browser' ? site.id : undefined;
     const returning = next === 'Sites' && returnSite;
     if (returning) siteId = returning;
-    if (fromSite) history.replaceState({ settingsReturnSite: fromSite }, '');
+    if (page === 'Sites') history.replaceState({
+      ...history.state, page, siteId, settingsReturnSite: fromSite,
+    }, '');
+    if (next === 'Sessions') history.replaceState({
+      ...history.state, sessionsReturn: event.currentTarget === sessionsOpen ? 'home-action' : 'quick-switch',
+    }, '');
     returnSite = fromSite ?? (next === 'Settings' ? returnSite : undefined);
     const fromSelector = event.currentTarget instanceof HTMLSelectElement;
     revealPage = event instanceof MouseEvent && event.detail > 0;
@@ -437,11 +440,10 @@
     openPalette = null;
     page = next;
     category = nextCategory;
-    const hash = next === 'Settings' ? `#settings${nextCategory === 'appearance' && next !== pageBefore ? '' : `/${nextCategory}`}` : '';
-    if (hash !== location.hash || fromSite || returning) {
-      history.pushState(returnSite ? { settingsFromSite: returnSite } : returning ? { settingsReturnSite: returning } : null,
-        '', hash || location.pathname + location.search);
-    }
+    const hash = next === 'Sessions' ? '#sessions' : next === 'Settings'
+      ? `#settings${nextCategory === 'appearance' && next !== pageBefore ? '' : `/${nextCategory}`}` : '';
+    history.pushState({ page: next, siteId, settingsFromSite: returnSite, settingsReturnSite: returning || undefined },
+      '', hash || location.pathname + location.search);
     await tick();
     if (returning) browserSettingsTrigger?.focus();
     else if (!fromSelector) heading?.focus();
@@ -453,28 +455,33 @@
     void openPage('Settings', event, next);
   }
 
-  async function followSettingsHash() {
+  async function followRoute() {
     const next = settingsRoute();
-    const returning = next === undefined ? history.state?.settingsReturnSite as string | undefined : undefined;
-    if (returning ? page === 'Sites' && siteId === returning :
-      next === undefined ? page !== 'Settings' : page === 'Settings' && category === next) return;
+    const destination = routePage();
+    const returning = destination === 'Sites' ? history.state?.settingsReturnSite as string | undefined : undefined;
+    const nextSite = returning ?? history.state?.siteId;
+    if (page === destination && (destination !== 'Settings' || category === next) &&
+      (destination !== 'Sites' || !nextSite || siteId === nextSite)) return;
     returnSite = next ? history.state?.settingsFromSite : undefined;
     revealPage = false;
     revealSite = false;
     openPalette = null;
-    if (returning) siteId = returning;
-    page = returning ? 'Sites' : next ? 'Settings' : 'Home';
+    if (destination === 'Sites' && nextSite) siteId = nextSite;
+    page = destination;
     category = next ?? 'appearance';
+    quickOpen = false;
     await tick();
-    if (returning) browserSettingsTrigger?.focus();
+    if (returning) (browserSettingsTrigger ?? heading)?.focus();
+    else if (destination === 'Home' && history.state?.sessionsReturn === 'home-action') sessionsOpen?.focus();
+    else if (history.state?.sessionsReturn === 'quick-switch') mark?.focus();
     else heading?.focus();
   }
   let mark = $state<HTMLButtonElement>();
   let quickMenu = $state<HTMLDivElement>();
   let quickOpen = $state(false);
-  let quickPages = $derived<(Page | 'Reading' | 'Sessions' | 'Calendar')[]>([
+  let quickPages = $derived<(Page | 'Reading' | 'Calendar')[]>([
     'Home', ...(isTauri() ? ['Calendar' as const] : []), ...(readingSettings?.enabled ? ['Reading' as const] : []),
-    ...(openSessions ? ['Sessions' as const] : []), ...pages,
+    'Sessions', ...pages,
   ]);
   async function openQuick(last = false) {
     quickOpen = true;
@@ -516,8 +523,15 @@
 </script>
 
 <svelte:document onvisibilitychange={() => windowHidden = document.hidden} />
-<svelte:window onhashchange={followSettingsHash} onpopstate={followSettingsHash} onpointerdown={outsideQuick}
-  onkeydown={(event) => { if (event.key === 'Escape') showRuleScope = false; }}
+<svelte:window onhashchange={followRoute} onpopstate={followRoute} onpointerdown={outsideQuick}
+  onkeydown={(event) => {
+    if (event.key === 'Escape') showRuleScope = false;
+    if (nativeMacToolbar && !event.defaultPrevented && !event.repeat && event.metaKey &&
+      !event.ctrlKey && !event.altKey && !event.shiftKey && event.key === '[') {
+      event.preventDefault();
+      if (!document.querySelector('dialog[open]')) history.back();
+    }
+  }}
   onblur={() => { quickOpen = false; showRuleScope = false; }} />
 
 {#if pendingPair}
@@ -527,7 +541,6 @@
 {/if}
 
 <div class="shell" class:toner-paused={appearance.tonerPaused || windowHidden}>
-  {#if !sessionsWindow}
   <header class="toolbar" class:native-mac={nativeMacToolbar}>
     <nav aria-label="Main" class:move-indicator={revealPage} data-page={page}>
       <button type="button" class="brand" aria-label="Quick switch" title="Quick switch" bind:this={mark}
@@ -545,7 +558,6 @@
                 void showReading().catch(() => { void openPage('Home', event); });
                 return;
               }
-              if (entry === 'Sessions') { void showSessions(); return; }
               if (entry === 'Calendar') {
                 void openPage('Home', event).then(() => {
                   document.querySelector<HTMLElement>('.dashboard-calendar h2:not(header[hidden] h2)')?.focus();
@@ -568,7 +580,6 @@
       </div>
     </nav>
   </header>
-  {/if}
 
   <div class="workspace" class:with-library={page === 'Sites'} class:with-settings={page === 'Settings'}>
     {#if page === 'Sites'}
@@ -628,29 +639,14 @@
         {/each}
       </nav>
     {/if}
-    <main class:home={page === 'Home'}>
+    <main class:home={page === 'Home'} class:sessions-main={page === 'Sessions'}>
       {#if browserError || actionError}
         <p class="browser-error" role="alert">{browserError || actionError}</p>
       {/if}
       {#key page}
-        <div class="page" class:home-page={page === 'Home'} class:reveal={revealPage && page === 'Settings'}>
+        <div class="page" class:home-page={page === 'Home'} class:sessions-layout={page === 'Sessions'}
+          class:reveal={revealPage && (page === 'Settings' || page === 'Sessions')}>
           {#if page === 'Home'}
-            {#if sessionsWindow}
-            <div class="launch-hero">
-              <div class="hero-copy">
-                <h1 tabindex="-1" bind:this={heading}>Start a<br />session</h1>
-                <p>Grace opens and runs your session.</p>
-                <button class="launch-action" type="button" aria-disabled={launchPending} onclick={launchGrace}>
-                  <img src={graceMark} alt="" width="26" height="18" />Start in Grace
-                </button>
-                <p class="launch-status" role="status">{launchPending ? 'Waiting for Grace…' : launchOutcome ? graceMessage[launchOutcome] : ''}</p>
-              </div>
-              {#if appearance.printIllustrations}
-                <HomeTypewriter paused={appearance.tonerPaused} />
-              {/if}
-            </div>
-            {#if isTauri()}<HomeSchedules />{/if}
-            {:else}
               <div class="dashboard">
                 <h1 class="dashboard-title" tabindex="-1" bind:this={heading}>Home</h1>
                 <div class="dashboard-side">
@@ -660,8 +656,8 @@
                   {#if appearance.printIllustrations}
                     <img class="typewriter-still" data-print="launch" src={typewriterStill} alt="Blue typewriter floating over a pink disc" width="104" height="96" />
                   {/if}
-                  {#if openSessions}<button type="button" class="dashboard-control sessions-open" onclick={showSessions}>Open sessions</button>{/if}
-                  {#if sessionsError}<p role="alert">Could not open Sessions.</p>{/if}
+                  <button type="button" class="dashboard-control sessions-open" bind:this={sessionsOpen}
+                    onclick={(event) => openPage('Sessions', event)}>Open sessions</button>
                 </section>
                 </div>
                 {#if readingBridge}
@@ -670,7 +666,25 @@
                     load={readingBridge.preview} open={showReading} article={readingBridge.article} />
                 {/if}
               </div>
-            {/if}
+          {:else if page === 'Sessions'}
+            <div class="sessions-page">
+              <div class="sessions-title">
+                {#if appearance.printIllustrations}<HomeTypewriter sessions paused={appearance.tonerPaused} />{/if}
+                <h1 class="toner-type" tabindex="-1" bind:this={heading}>Sessions</h1>
+                {#if reviewWeek}<small>Sample data</small>{/if}
+              </div>
+              <HomeSchedules sessions>
+                {#snippet launch()}
+                  <button class="launch-action dashboard-control" type="button" aria-disabled={launchPending} onclick={launchGrace}>
+                    <img src={graceMark} alt="" width="19" height="14" />Start in Grace
+                  </button>
+                  <p class="launch-status" role="status">{launchPending ? 'Waiting for Grace…' : launchOutcome ? graceMessage[launchOutcome] : ''}</p>
+                {/snippet}
+                {#snippet history()}
+                  {#await reviewWeek then week}<SessionsHistory {week} paused={appearance.tonerPaused} />{/await}
+                {/snippet}
+              </HomeSchedules>
+            </div>
           {:else if page === 'Sites'}
             <header class="page-heading site-title-row">
               {#key site.id}
@@ -1051,7 +1065,7 @@
     pointer-events: none;
     transform: translateX(var(--indicator-left, 0px));
   }
-  nav[data-page='Home'] .nav-items::after { display: none; }
+  nav:is([data-page='Home'], [data-page='Sessions']) .nav-items::after { display: none; }
   nav[data-page='Statistics'] .nav-items { --indicator-left: 38px; }
   nav[data-page='Settings'] .nav-items { --indicator-left: 76px; }
   li button { width: 100%; min-height: 42px; gap: 12px; }
@@ -1197,28 +1211,30 @@
     .dashboard-side { border-inline-end: 0; padding-inline-end: 0; }
   }
   @media (forced-colors: active) { .typewriter-still { display: none; } }
-  .launch-hero { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; min-height: max(345px, 47vw); }
-  .hero-copy { position: relative; width: fit-content; max-width: min(88%, 410px); margin: 32px 0 32px 7.6%; }
-  .hero-copy h1 { font: 800 clamp(42px, 6.85vw, 72px)/.99 var(--font-display); }
-  .hero-copy p { color: var(--ink); }
-  .hero-copy h1 + p { margin: 18px 0 32px; font-size: 17px; }
+  .page.sessions-layout { max-width: 952px; margin-inline: auto; }
+  main.sessions-main { padding-top: 11px; }
+  .sessions-title { box-sizing: border-box; display: flex; align-items: center; gap: 13px; min-height: 78px; padding-bottom: 8px; }
+  .sessions-page h1 { font: 800 38px/1 var(--font-display); margin: 0; }
+  .sessions-title small { margin-inline-start: auto; color: var(--accent); font-size: 12px; }
+  @media (max-width: 635px) {
+    .sessions-title { min-height: 56px; }
+    .sessions-page h1 { font-size: 32px; }
+  }
   .launch-action {
-    min-height: 44px;
-    border: 2px solid var(--accent);
+    min-height: 29px;
+    padding: 4px 9px;
+    border: 1px solid var(--accent);
     border-radius: var(--radius-control);
-    padding: 5px 16px;
-    color: var(--accent);
-    background: var(--canvas);
-    font-size: 20px;
+    background: var(--accent);
+    color: var(--on-accent);
     font-weight: 700;
   }
   .launch-action img { flex: none; }
   .launch-action[aria-disabled='true'] { cursor: wait; }
-  .hero-copy .launch-status { position: absolute; top: calc(100% + 5px); margin-top: 0; }
-  @media (max-width: 635px) {
-    .launch-hero { grid-template-columns: minmax(0, 1fr); align-items: start; min-height: 0; }
-    .hero-copy { max-width: calc(100% - 32px); margin: 28px 16px; }
-    .hero-copy .launch-status { position: static; margin-top: 8px; }
+  .launch-status { flex-basis: 100%; margin: 0; }
+  .launch-status:empty { display: none; }
+  .launch-action:not([aria-disabled='true']):is(:hover, :active) {
+    background: var(--ink); color: var(--surface); border-color: var(--ink);
   }
   @media (forced-colors: active) {
     .launch-action { border-color: ButtonText; color: ButtonText; }

@@ -18,7 +18,7 @@
 6. [06 desktop-sites-rules-preview](06.md)
 7. [07 desktop-settings-categories](07.md)
 8. [08 desktop-quick-switch](08.md)
-9. [09 desktop-inline-sessions](09.md)
+9. [09 Sessions in the main Focus window](09.md) — next start, visible schedules, screened cobalt typewriter, work streak and daily time breakdown.
 10. [10 desktop-reading-marks](10.md)
 11. [11 desktop-statistics-identity](11.md)
 12. [12 desktop-dashboard-editor](12.md)

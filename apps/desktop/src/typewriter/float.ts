@@ -6,6 +6,7 @@ export class FloatClock {
   private elapsed = 0;
   private from = 0;
   private shown = 0;
+  constructor(private readonly period = 6000, private readonly amplitude = 6) {}
 
   get running() { return this.pauses.size === 0; }
 
@@ -19,8 +20,8 @@ export class FloatClock {
 
   offset(now: number) {
     if (this.running) {
-      this.elapsed = Math.max(0, now - this.from) % 6000;
-      this.shown = 6 * Math.sin(this.elapsed * Math.PI / 3000);
+      this.elapsed = Math.max(0, now - this.from) % this.period;
+      this.shown = this.amplitude * Math.sin(this.elapsed * 2 * Math.PI / this.period);
     }
     return this.shown;
   }
