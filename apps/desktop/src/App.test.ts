@@ -133,7 +133,8 @@ describe('desktop shell', () => {
     await fireEvent.click(screen.getByRole('menuitem', { name: 'Sessions' }));
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Sessions' }));
     history.back();
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'WhatsApp Web' })));
+    await waitFor(() => expect(document.activeElement).toBe(navigation.getByRole('button', { name: 'Quick switch' })));
+    expect(screen.getByRole('heading', { level: 1, name: 'WhatsApp Web' })).toBeTruthy();
   });
 
   it('restores the Browser settings opener on direct Back and the newer Sites selection on Back from Sessions', async () => {
@@ -150,7 +151,8 @@ describe('desktop shell', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Quick switch' }));
     await fireEvent.click(screen.getByRole('menuitem', { name: 'Sessions' }));
     history.back();
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Reddit' })));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Quick switch' })));
+    expect(screen.getByRole('heading', { level: 1, name: 'Reddit' })).toBeTruthy();
   });
 
   it('restores the Settings category on Back from Sessions', async () => {
@@ -159,7 +161,8 @@ describe('desktop shell', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Quick switch' }));
     await fireEvent.click(screen.getByRole('menuitem', { name: 'Sessions' }));
     history.back();
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Accessibility' })));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Accessibility' })).toBeTruthy());
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Quick switch' }));
   });
 
   it('reports a confirmed start without treating the acknowledgment as session history', async () => {
@@ -167,8 +170,8 @@ describe('desktop shell', () => {
     render(App, { startGrace: async () => 'started' });
     await fireEvent.click(screen.getByRole('button', { name: 'Start in Grace' }));
     expect(await screen.findByText(/session started in grace/i)).toBeTruthy();
-    expect(within(screen.getByRole('region', { name: 'Previous sessions' }))
-      .getByText('Session history is unavailable.')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Work streak' }))
+      .getByText('Completed work history is unavailable from Grace.')).toBeTruthy();
   });
 
   it('returns focus to the mark when a second click closes Quick switch', async () => {

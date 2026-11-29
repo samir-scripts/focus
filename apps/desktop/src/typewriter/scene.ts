@@ -39,7 +39,7 @@ export class MachineScene {
   readonly camera = new PerspectiveCamera(MathUtils.radToDeg(2 * Math.atan(FIELD / (2 * DISTANCE * ASPECT))), ASPECT, .01, 2);
   readonly caps = new Map<string, Mesh>();
   readonly plate = new Scene();
-  private readonly disc = new Mesh(new PlaneGeometry(2, 2), plateInk());
+  private readonly disc: Mesh<PlaneGeometry, ReturnType<typeof plateInk>>;
   private readonly meshes: Mesh[] = [];
   private readonly ink = new Map<string, Material>();
   private readonly ray = new Raycaster();
@@ -47,7 +47,8 @@ export class MachineScene {
   private readonly localHit = new Vector3();
   private readonly hits: Intersection[] = [];
 
-  constructor(body: Group, private readonly atlas: Texture) {
+  constructor(body: Group, private readonly atlas: Texture, screened = false) {
+    this.disc = new Mesh(new PlaneGeometry(2, 2), plateInk(screened));
     const sourceMaterials = new Set<Material>();
     body.traverse(node => {
       if (!(node instanceof Mesh)) return;
@@ -62,7 +63,7 @@ export class MachineScene {
       else sourceMaterials.add(original);
       let ink = this.ink.get(style);
       if (!ink) {
-        ink = castInk(style, atlas);
+        ink = castInk(style, atlas, screened);
         this.ink.set(style, ink);
       }
       node.material = ink;
@@ -116,9 +117,9 @@ export class MachineScene {
   }
 }
 
-export async function createMachine(bytes: ArrayBuffer, atlas: Texture) {
+export async function createMachine(bytes: ArrayBuffer, atlas: Texture, screened = false) {
   const { scene } = await new GLTFLoader().parseAsync(bytes, '');
-  const machine = new MachineScene(scene, atlas);
+  const machine = new MachineScene(scene, atlas, screened);
   if (machine.caps.size !== keys.length || keys.some(({ id }) => !machine.caps.has(id))) {
     machine.dispose();
     throw new Error('The typewriter model is missing a mapped key');
@@ -126,7 +127,7 @@ export async function createMachine(bytes: ArrayBuffer, atlas: Texture) {
   return machine;
 }
 
-export async function loadMachine(signal?: AbortSignal) {
+export async function loadMachine(signal?: AbortSignal, screened = false) {
   const bytes = await (await fetch(modelUrl, { signal })).arrayBuffer();
   const atlas = await new TextureLoader().loadAsync(atlasUrl);
   atlas.flipY = false; // GLB UVs use an upper-left origin.
@@ -135,7 +136,7 @@ export async function loadMachine(signal?: AbortSignal) {
   atlas.colorSpace = SRGBColorSpace;
   try {
     signal?.throwIfAborted();
-    return await createMachine(bytes, atlas);
+    return await createMachine(bytes, atlas, screened);
   } catch (error) {
     atlas.dispose();
     throw error;
