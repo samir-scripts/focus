@@ -77,39 +77,56 @@ describe('desktop shell', () => {
     expect(startGrace).toHaveBeenCalledTimes(2);
   });
 
-  it('opens the quick switch by keyboard and returns focus on Escape', async () => {
+  it.each([['ArrowDown', 'Home'], ['ArrowUp', 'Settings']])(
+    'opens Quick switch with %s at %s and restores focus on Escape', async (key, first) => {
+      render(App);
+      const mark = screen.getByRole('button', { name: 'Quick switch' });
+      mark.focus();
+      await fireEvent.keyDown(mark, { key });
+      const menu = within(screen.getByRole('menu', { name: 'Quick switch' }));
+      expect(document.activeElement).toBe(menu.getByRole('menuitem', { name: first }));
+      await fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
+      expect(document.activeElement).toBe(menu.getByRole('menuitem', { name: first === 'Home' ? 'Sites' : 'Home' }));
+      await fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(document.activeElement).toBe(mark);
+    },
+  );
+
+  it('opens on a short click, marks the current destination, and dismisses outside', async () => {
     render(App);
-    const mark = screen.getByRole('button', { name: 'Home' });
-    mark.focus();
-    await fireEvent.keyDown(mark, { key: 'ArrowDown' });
-    const menu = screen.getByRole('menu');
-    expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Home' }));
-    await fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
-    expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Sites' }));
-    await fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    const mark = screen.getByRole('button', { name: 'Quick switch' });
+    await fireEvent.click(mark, { detail: 1 });
+    const menu = within(screen.getByRole('menu', { name: 'Quick switch' }));
+    expect(menu.getByRole('menuitem', { name: 'Home', current: 'page' })).toBeTruthy();
+    expect(menu.getAllByRole('menuitem').map((item) => item.textContent?.trim()))
+      .toEqual(['Home', 'Sites', 'Statistics', 'Settings']);
+    await fireEvent.click(menu.getByRole('menuitem', { name: 'Settings' }));
     expect(screen.queryByRole('menu')).toBeNull();
-    expect(document.activeElement).toBe(mark);
+    const appearance = screen.getByRole('heading', { name: 'Appearance' });
+    expect(document.activeElement).toBe(appearance);
+    // Native buttons emit a zero-detail click for Enter and Space activation.
+    await fireEvent.click(mark, { detail: 0 });
+    expect(screen.getByRole('menuitem', { name: 'Settings', current: 'page' })).toBeTruthy();
+    await fireEvent.pointerDown(appearance);
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(mark.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('opens Home and keeps Sites labeled alongside the named icon controls', async () => {
-    render(App);
+  it('provides named icon controls and keeps Sessions an existing window action', async () => {
+    const openSessions = vi.fn(async () => {});
+    render(App, { openSessions });
     const navigation = within(screen.getByRole('navigation', { name: 'Main' }));
-    const home = navigation.getByRole('button', { name: 'Home' });
-    expect(home.getAttribute('aria-current')).toBe('page');
-    expect(screen.getByRole('heading', { name: 'Home' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'New schedule' })).toBeNull();
-    const sites = navigation.getByRole('button', { name: 'Sites' });
-    expect(sites.textContent?.trim()).toBe('Sites');
-    for (const name of ['Statistics', 'Settings']) {
+    for (const name of ['Sites', 'Statistics', 'Settings']) {
       const button = navigation.getByRole('button', { name });
       expect(button.textContent?.trim()).toBe('');
-      expect(button.querySelector('svg')).toBeTruthy();
+      expect(button.title).toBe(name);
     }
-    await fireEvent.click(sites);
-    expect(sites.getAttribute('aria-current')).toBe('page');
-    expect(home.getAttribute('aria-current')).toBeNull();
-    await fireEvent.click(home, { detail: 0 });
-    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Home' }));
+    await fireEvent.click(navigation.getByRole('button', { name: 'Quick switch' }));
+    await fireEvent.click(screen.getByRole('menuitem', { name: 'Sessions' }));
+    expect(openSessions).toHaveBeenCalledOnce();
+    expect(screen.getByRole('heading', { name: 'Home' })).toBeTruthy();
+    expect(location.hash).toBe('');
   });
 
   it('does not dispatch a second Grace start while waiting or claim success without acceptance', async () => {

@@ -19,7 +19,8 @@ it('does not load feeds until an explicit opt-in; shows successful headlines as 
   await waitFor(() => expect(save).toHaveBeenCalledWith({ enabled: false, feeds: [{ url: 'https://example.com/rss', name: '' }], page: null }));
   expect(preview).not.toHaveBeenCalled();
   await fireEvent.click(screen.getByRole('checkbox', { name: 'Enable Reading' }));
-  await fireEvent.click(screen.getByRole('button', { name: 'Home' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Quick switch' }));
+  await fireEvent.click(screen.getByRole('menuitem', { name: 'Home' }));
   expect(await screen.findByRole('button', { name: '<strong>Headline</strong>' })).toBeTruthy();
   expect(screen.getByText('Some feeds are unavailable.')).toBeTruthy();
   expect(preview).toHaveBeenCalledOnce();
@@ -44,7 +45,8 @@ it('keeps Sessions usable and requires an explicit reset when Reading preference
   expect(screen.queryByRole('button', { name: 'Add feed' })).toBeNull();
   await fireEvent.click(screen.getByRole('button', { name: 'Reset Reading settings' }));
   expect(await screen.findByRole('checkbox', { name: 'Enable Reading' })).toHaveProperty('checked', false);
-  await fireEvent.click(screen.getByRole('button', { name: 'Home' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Quick switch' }));
+  await fireEvent.click(screen.getByRole('menuitem', { name: 'Home' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Open sessions' }));
   expect(openSessions).toHaveBeenCalledOnce();
   expect(reset).toHaveBeenCalledTimes(2);
@@ -64,7 +66,7 @@ it('collapses on confirmed work without moving focus and permits deliberate reop
     },
   });
   await screen.findByRole('button', { name: 'Headline' });
-  const focus = screen.getByRole('button', { name: 'Home' });
+  const focus = screen.getByRole('button', { name: 'Quick switch' });
   focus.focus();
   expect(onStarted).toBeTypeOf('function');
   onStarted?.();
