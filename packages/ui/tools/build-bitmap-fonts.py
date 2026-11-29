@@ -178,7 +178,8 @@ def main():
         font.set_variation_by_axes(axes)
         build(name, weight, glyphs, lambda ch: screen(font, ch, em, step, name == 'Wordmark'), 'Regular')
         if name == 'Display':
-            build('DisplaySolid', weight, set('Settings'), lambda ch: screen(font, ch, em, step, False, solid=True), 'Regular')
+            titles = 'Settings Appearance Accessibility Browser setup Reading Data retention'
+            build('DisplaySolid', weight, set(titles), lambda ch: screen(font, ch, em, step, False, solid=True), 'Regular')
 
 
 if __name__ == '__main__':

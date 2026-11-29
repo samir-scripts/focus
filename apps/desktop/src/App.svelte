@@ -30,6 +30,9 @@
   const loadSiteModel = (id: string) => import('./title-model/site-models').then(
     ({ siteTitleModel }) => siteTitleModel(id)
   ).catch(() => undefined);
+  const loadSettingsModel = (key: Category) => import('./title-model/settings-models').then(
+    ({ settingsTitleModel }) => settingsTitleModel(key)
+  );
 
   let {
     browserBridge = isTauri() ? nativeBrowserBridge : null,
@@ -69,11 +72,13 @@
   type Category = keyof typeof categories;
   function settingsRoute() {
     const hash = location.hash;
-    if (hash === '#settings') return null;
+    if (hash === '#settings') return 'appearance';
     const key = hash.startsWith('#settings/') ? hash.slice(10) : '';
-    return Object.hasOwn(categories, key) && (key !== 'reading' || readingBridge) && (key !== 'retention' || isTauri()) ? key as Category : undefined;
+    return Object.hasOwn(categories, key) ? key as Category : undefined;
   }
-  let category = $state<Category | null>(settingsRoute() ?? null);
+  let category = $state<Category>(settingsRoute() ?? 'appearance');
+  let returnSite = $state<string | undefined>(history.state?.settingsFromSite);
+  let browserSettingsTrigger = $state<HTMLButtonElement>();
   let page = $state<Page>(settingsRoute() === undefined ? 'Home' : 'Settings');
   let launchPending = $state(false);
   let launchOutcome = $state<GraceOutcome>();
@@ -145,11 +150,11 @@
         if (target && next.open.siteId) siteId = next.open.siteId;
         revealPage = false;
         revealSite = false;
+        openPalette = null;
+        returnSite = undefined;
         page = target ? 'Sites' : 'Settings';
-        if (!target) {
-          category = 'browser';
-          history.replaceState(null, '', '#settings/browser');
-        }
+        if (!target) category = 'browser';
+        history.replaceState(null, '', target ? location.pathname + location.search : '#settings/browser');
         if (target) await focusSiteSelection();
         else {
           await tick();
@@ -412,36 +417,50 @@
     readingCollapsed = false;
   }
 
-  async function openPage(next: Page, event: MouseEvent, nextCategory: Category | null = null) {
+  async function openPage(next: Page, event: Event, nextCategory: Category = 'appearance') {
     if (next === page && (next !== 'Settings' || category === nextCategory)) return;
-    revealPage = event.detail > 0;
+    const pageBefore = page;
+    const fromSite = page === 'Sites' && next === 'Settings' && nextCategory === 'browser' ? site.id : undefined;
+    const returning = next === 'Sites' && returnSite;
+    if (returning) siteId = returning;
+    if (fromSite) history.replaceState({ settingsReturnSite: fromSite }, '');
+    returnSite = fromSite ?? (next === 'Settings' ? returnSite : undefined);
+    const fromSelector = event.currentTarget instanceof HTMLSelectElement;
+    revealPage = event instanceof MouseEvent && event.detail > 0;
     revealSite = false;
     openPalette = null;
     page = next;
     category = nextCategory;
-    const hash = next === 'Settings' ? `#settings${category ? `/${category}` : ''}` : '';
-    if (hash !== location.hash) history.pushState(null, '', hash || location.pathname + location.search);
+    const hash = next === 'Settings' ? `#settings${nextCategory === 'appearance' && next !== pageBefore ? '' : `/${nextCategory}`}` : '';
+    if (hash !== location.hash || fromSite || returning) {
+      history.pushState(returnSite ? { settingsFromSite: returnSite } : returning ? { settingsReturnSite: returning } : null,
+        '', hash || location.pathname + location.search);
+    }
     await tick();
-    heading?.focus();
+    if (returning) browserSettingsTrigger?.focus();
+    else if (!fromSelector) heading?.focus();
   }
 
-  async function followCategory(event: MouseEvent, next: Category | null) {
+  function followCategory(event: MouseEvent, next: Category) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    const previous = category;
-    await openPage('Settings', event, next);
-    if (next === null && previous) document.getElementById(`settings-row-${previous}`)?.focus();
+    void openPage('Settings', event, next);
   }
 
   async function followSettingsHash() {
     const next = settingsRoute();
-    const previous = category;
-    if (next === undefined && page !== 'Settings') return;
+    const returning = next === undefined ? history.state?.settingsReturnSite as string | undefined : undefined;
+    if (returning ? page === 'Sites' && siteId === returning :
+      next === undefined ? page !== 'Settings' : page === 'Settings' && category === next) return;
+    returnSite = next ? history.state?.settingsFromSite : undefined;
     revealPage = false;
-    page = next === undefined ? 'Home' : 'Settings';
-    category = next ?? null;
+    revealSite = false;
+    openPalette = null;
+    if (returning) siteId = returning;
+    page = returning ? 'Sites' : next ? 'Settings' : 'Home';
+    category = next ?? 'appearance';
     await tick();
-    if (next === null && previous) document.getElementById(`settings-row-${previous}`)?.focus();
+    if (returning) browserSettingsTrigger?.focus();
     else heading?.focus();
   }
   let mark = $state<HTMLButtonElement>();
@@ -497,7 +516,7 @@
 </script>
 
 <svelte:document onvisibilitychange={() => windowHidden = document.hidden} />
-<svelte:window onhashchange={followSettingsHash} onpointerdown={outsideQuick} onpointerup={cancelHold}
+<svelte:window onhashchange={followSettingsHash} onpopstate={followSettingsHash} onpointerdown={outsideQuick} onpointerup={cancelHold}
   onpointermove={moveMark} onpointercancel={cancelHold}
   onkeydown={(event) => { if (event.key === 'Escape') showRuleScope = false; }}
   onblur={() => { cancelHold(); quickOpen = false; showRuleScope = false; }} />
@@ -568,7 +587,7 @@
   </header>
   {/if}
 
-  <div class="workspace" class:with-library={page === 'Sites'}>
+  <div class="workspace" class:with-library={page === 'Sites'} class:with-settings={page === 'Settings'}>
     {#if page === 'Sites'}
       <section class="library" aria-labelledby="library-heading">
         <h2 id="library-heading">Site Library</h2>
@@ -614,6 +633,18 @@
       </section>
     {/if}
 
+    {#if page === 'Settings'}
+      <nav class="settings-categories" aria-label="Settings categories">
+        {#each Object.entries(categories) as [key, entry]}
+          <a href={`#settings/${key}`} aria-current={category === key ? 'page' : undefined}
+            onclick={(event) => followCategory(event, key as Category)}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              shape-rendering="crispEdges" aria-hidden="true"><path d={entry.icon} /></svg>
+            {entry.label}
+          </a>
+        {/each}
+      </nav>
+    {/if}
     <main class:home={page === 'Home'}>
       {#if browserError || actionError}
         <p class="browser-error" role="alert">{browserError || actionError}</p>
@@ -695,7 +726,7 @@
                   <p class="connection"><span aria-hidden="true"></span>No browsers connected</p>
                 {/if}
               </div>
-              <button type="button" class="outline" onclick={(event) => openPage('Settings', event, 'browser')}>Browser settings</button>
+              <button type="button" class="outline" bind:this={browserSettingsTrigger} onclick={(event) => openPage('Settings', event, 'browser')}>Browser settings</button>
             </section>
             {#if currentPolicy && browserState?.entryAvailable}
               {@const policy = currentPolicy}
@@ -759,27 +790,32 @@
                 <div class="impression sheet"><PrintImpression variant="sheet" /></div>
               {/if}
             </section>
-          {:else if category === null}
-            <header class="page-heading"><SettingsPrint bind:heading /></header>
-            <ul class="settings-categories">
-              {#each Object.entries(categories).filter(([key]) => (key !== 'reading' || readingBridge) && (key !== 'retention' || isTauri())) as [key, entry]}
-                <li><a href={`#settings/${key}`} id={`settings-row-${key}`} onclick={(event) => followCategory(event, key as Category)}>
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d={entry.icon} /></svg>
-                  <span>{entry.label}</span>
-                </a></li>
-              {/each}
-            </ul>
           {:else}
-            {#key category}
-              <header class="page-heading">
-                {#if category === 'retention'}
-                  <a class="planner-key retention-back" href="#settings" onclick={(event) => followCategory(event, null)}><span>Back to Settings</span></a>
-                {:else}
-                  <a href="#settings" onclick={(event) => followCategory(event, null)}>Back to Settings</a>
-                {/if}
-                <h1 bind:this={heading} tabindex="-1">{categories[category].label}</h1>
-              </header>
-            {/key}
+            {#if returnSite && category === 'browser'}
+              <button class="outline settings-return" type="button" onclick={(event) => openPage('Sites', event)}>Back to site</button>
+            {/if}
+            <header class="page-heading">
+              {#key category}
+                <div class="settings-title">
+                  {#if appearance.printIllustrations}
+                    {#await loadSettingsModel(category) then model}
+                      <TitleModel {model} label={`${categories[category].label} title model`}
+                        illustrations={appearance.printIllustrations} paused={appearance.tonerPaused}
+                        themeKey={`${appearance.mode}:${appearance.light}:${appearance.dark}`} />
+                    {/await}
+                  {/if}
+                  <SettingsPrint title={categories[category].label} bind:heading />
+                </div>
+              {/key}
+              <div class="settings-compact">
+                <label for="settings-category">Category</label>
+                <select id="settings-category" value={category} onchange={(event) => openPage('Settings', event, event.currentTarget.value as Category)}>
+                  {#each Object.entries(categories) as [key, entry]}
+                    <option value={key}>{entry.label}</option>
+                  {/each}
+                </select>
+              </div>
+            </header>
             {#if category === 'appearance'}
             <fieldset aria-label="Appearance">
               <div class="appearances">
@@ -850,14 +886,16 @@
               {#if actionError}<p class="browser-error" role="alert">{actionError}</p>{/if}
             </fieldset>
             {:else if category === 'reading'}
-              {#if readingError === 'recovery'}
+              {#if !readingBridge}
+                <p role="status">Reading settings are unavailable.</p>
+              {:else if readingError === 'recovery'}
                 <p role="alert">Reading is off because its settings file could not be read. Reset to start fresh and keep the original file as a backup.</p>
                 <button type="button" class="outline" disabled={resettingReading} onclick={resetReading}>Reset Reading settings</button>
                 {#if readingResetError}<p role="status">{readingResetError}</p>{/if}
               {:else if readingSettings}<ReadingSetup settings={readingSettings} save={saveReading} />
               {:else}<p role="status">{readingError ? 'Reading settings are unavailable.' : 'Loading Reading settings…'}</p>{/if}
             {:else if category === 'retention'}
-              <PlannerRetention />
+              {#if isTauri()}<PlannerRetention />{:else}<p role="status">Data retention settings are unavailable.</p>{/if}
             {:else}
               <BrowserSettings profiles={browserState?.profiles ?? []} bridge={browserBridge} disconnect={revoke} active={true} />
             {/if}
@@ -969,7 +1007,7 @@
     pointer-events: none;
   }
 
-  nav { position: relative; display: flex; justify-content: end; width: 100%; }
+  .toolbar > nav { position: relative; display: flex; justify-content: end; width: 100%; }
   .nav-items {
     --sites-target: 60px;
     --nav-gap: 2px;
@@ -1193,9 +1231,35 @@
     .launch-action { border-color: ButtonText; color: ButtonText; }
   }
 
-  .settings-categories { list-style: none; margin: 0; padding: 0; }
-  .settings-categories a { display: flex; align-items: center; gap: 12px; min-height: 48px; border-bottom: 1px solid var(--divider); padding-inline: 8px; text-decoration: none; color: var(--ink); }
-  .settings-categories a:hover { background: var(--accent); color: var(--on-accent); }
+  .with-settings { flex-direction: row; }
+  .settings-categories { flex: none; width: 196px; box-sizing: border-box; padding: 16px 0; background: var(--rail); border-right: 1px solid var(--divider); }
+  .settings-categories a {
+    display: flex; align-items: center; gap: 8px; min-height: 40px; box-sizing: border-box;
+    border-left: 2px solid transparent; padding: 8px 16px; text-decoration: none; color: var(--ink);
+    transition: background-color 280ms ease, color 280ms ease;
+  }
+  .settings-categories svg { flex: none; }
+  .settings-categories a[aria-current] { background: var(--selected); border-left-color: var(--accent); }
+  .settings-categories a:is(:hover, :active) { background: var(--accent); color: var(--on-accent); }
+  .settings-categories a:active { transform: translateY(1px); }
+  .settings-categories a:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+  .settings-categories a:is(:hover, :active):focus-visible { outline-color: var(--on-accent); }
+  .settings-title { display: flex; align-items: start; gap: 9px; min-height: 56px; }
+  .settings-title :global(h1.settings-print) { min-width: 0; margin-top: 7px; }
+  .settings-return { margin-bottom: 8px; }
+  .settings-compact { display: none; }
+  @media (max-width: 635px) {
+    .settings-categories { display: none; }
+    .settings-compact { display: flex; align-items: center; gap: 8px; margin-block: 10px; }
+    .settings-compact select { min-width: 0; max-width: 100%; font: inherit; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .settings-categories a { transition: none; }
+  }
+  @media (forced-colors: active) {
+    .settings-categories a[aria-current] { border-left-color: Highlight; font-weight: bold; }
+    .settings-categories a:focus-visible { outline-color: Highlight; }
+  }
   .page-heading { padding-bottom: 16px; border-bottom: 1px solid var(--divider); }
   @media (forced-colors: none) {
     .page-heading, .rule-row, .palette-picker, .effect-preference { position: relative; border-color: transparent; }

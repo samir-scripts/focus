@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import type { Accessibility, EntryPolicy } from '../../extension/src/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from './App.svelte';
+import { nativeBrowserBridge, type BrowserState } from './browser';
 import { mountTypewriter } from './typewriter/viewer';
 
 vi.mock('./typewriter/viewer', () => ({ mountTypewriter: vi.fn() }));
@@ -395,17 +396,16 @@ describe('desktop shell', () => {
     await waitFor(() => expect(saved).toEqual([[2, { holdSeconds: 45, twoStepConfirmation: true }]]));
   });
 
-  it('opens an isolated Settings category and returns keyboard focus to its row', async () => {
+  it('opens Settings directly into Appearance and switches categories', async () => {
     render(App);
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    const row = screen.getByRole('link', { name: 'Appearance' });
-    expect(row.getAttribute('href')).toBe('#settings/appearance');
-    await fireEvent.click(row);
-    expect(window.location.hash).toBe('#settings/appearance');
+    expect(window.location.hash).toBe('#settings');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Appearance' }));
     expect(screen.getByRole('radio', { name: 'Dark' })).toBeTruthy();
-    expect(screen.queryByLabelText('Hold duration (seconds)')).toBeNull();
-    await fireEvent.click(screen.getByRole('link', { name: 'Back to Settings' }));
-    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Appearance' }));
+    await fireEvent.click(screen.getByRole('link', { name: 'Accessibility' }));
+    expect(window.location.hash).toBe('#settings/accessibility');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Accessibility' }));
+    expect(screen.queryByRole('radio', { name: 'Dark' })).toBeNull();
   });
 
   it('replaces the detailed Sites identity immediately and keeps LinkedIn neutral', async () => {
@@ -442,16 +442,53 @@ describe('desktop shell', () => {
     expect(await screen.findByRole('heading', { name: 'Browsers' })).toBeTruthy();
     await fireEvent.click(screen.getByRole('button', { name: 'Sites' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'YouTube' })).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Reddit' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Browser settings' }));
     const settings = await screen.findByRole('heading', { level: 1, name: 'Browser setup' });
     expect(document.activeElement).toBe(settings);
+    expect(window.location.hash).toBe('#settings/browser');
+    await fireEvent.click(screen.getByRole('button', { name: 'Back to site' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Reddit' })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Browser settings' }));
+  });
+
+  it('clears the Settings return context when a browser opens the desktop', async () => {
+    let nextOpen: BrowserState['open'] = null;
+    render(App, { browserBridge: {
+      ...nativeBrowserBridge,
+      state: async () => {
+        const open = nextOpen;
+        nextOpen = null;
+        return {
+          revision: 1, hideShorts: false, accessibility: { holdSeconds: 15, twoStepConfirmation: false },
+          sites: [], pending: [], profiles: [], open,
+        };
+      },
+      scan: async () => ({ supported: true, targets: [] }),
+    } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Sites' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Reddit' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Browser settings' }));
+    expect(screen.getByRole('button', { name: 'Back to site' })).toBeTruthy();
+
+    nextOpen = { siteId: 'instagram' };
+    await screen.findByRole('heading', { level: 1, name: 'Instagram' }, { timeout: 2000 });
+    expect(location.hash).toBe('');
+    expect(history.state).toBeNull();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Browser settings' }));
+    expect(screen.getByRole('button', { name: 'Back to site' })).toBeTruthy();
+    nextOpen = { siteId: null };
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Back to site' })).toBeNull(), { timeout: 2000 });
+    expect(screen.getByRole('heading', { level: 1, name: 'Browser setup' })).toBeTruthy();
+    expect(location.hash).toBe('#settings/browser');
+    expect(history.state).toBeNull();
   });
 
   it('starts at system appearance, retains a choice across remount and can return to system', async () => {
     const shell = render(App);
     expect(document.documentElement.dataset.theme).toBe('system');
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    await fireEvent.click(screen.getByRole('link', { name: 'Appearance' }));
     await fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
     expect(document.documentElement.dataset.theme).toBe('dark');
     shell.unmount();
@@ -464,7 +501,6 @@ describe('desktop shell', () => {
   it('moves palette focus without saving and restores the trigger on Escape', async () => {
     render(App);
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    await fireEvent.click(screen.getByRole('link', { name: 'Appearance' }));
     const trigger = screen.getByRole('button', { name: /^Light palette/ });
     await fireEvent.click(trigger);
     expect(document.activeElement?.textContent).toContain('Sage');
@@ -481,7 +517,6 @@ describe('desktop shell', () => {
     window.localStorage.setItem('focus.appearance', 'dark');
     const shell = render(App);
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    await fireEvent.click(screen.getByRole('link', { name: 'Appearance' }));
     const picker = (mode: string) => screen.getByRole('button', { name: new RegExp(`^${mode} palette`) });
     expect(picker('Dark').textContent).toContain('Sage');
     await fireEvent.click(picker('Light'));
@@ -506,7 +541,6 @@ describe('desktop shell', () => {
     window.localStorage.setItem('focus.palette.dark', 'graphite-clay');
     render(App);
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    await fireEvent.click(screen.getByRole('link', { name: 'Appearance' }));
     expect(screen.getByRole('button', { name: /^Light palette/ }).textContent).toContain('Sage');
     expect(screen.getByRole('button', { name: /^Dark palette/ }).textContent).toContain('Graphite & Clay');
   });
@@ -524,7 +558,6 @@ describe('desktop shell', () => {
     expect(impression()).not.toBeNull();
     expect(screen.getByRole('heading', { name: 'No time recorded' })).toBeTruthy();
     await open('Settings');
-    await fireEvent.click(screen.getByRole('link', { name: 'Appearance' }));
     expect(impression()).toBeNull();
     await fireEvent.click(screen.getByRole('checkbox', { name: 'Print illustrations' }));
     await open('Statistics');
@@ -537,7 +570,6 @@ describe('desktop shell', () => {
     render(App);
     expect(impression()).toBeNull();
     await open('Settings');
-    await fireEvent.click(screen.getByRole('link', { name: 'Appearance' }));
     await fireEvent.click(screen.getByRole('checkbox', { name: 'Print illustrations' }));
     await open('Sites');
     expect(screen.getByRole('img', { name: 'YouTube site mark' })).toBeTruthy();
@@ -549,7 +581,6 @@ describe('desktop shell', () => {
     const print = () => screen.getByRole<HTMLInputElement>('checkbox', { name: 'Print illustrations' });
     const shell = render(App);
     await open('Settings');
-    await fireEvent.click(screen.getByRole('link', { name: 'Appearance' }));
     expect(pause().checked).toBe(false);
     await fireEvent.click(pause());
     expect(print().checked).toBe(true);
