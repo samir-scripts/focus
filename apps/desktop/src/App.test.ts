@@ -136,6 +136,23 @@ describe('desktop shell', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'WhatsApp Web' })));
   });
 
+  it('restores the Browser settings opener on direct Back and the newer Sites selection on Back from Sessions', async () => {
+    render(App);
+    await fireEvent.click(screen.getByRole('button', { name: 'Sites' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'X / Twitter' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Browser settings' }));
+    history.back();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Browser settings' })));
+    expect(screen.getByRole('heading', { level: 1, name: 'X / Twitter' })).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Browser settings' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Back to site' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Reddit' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Quick switch' }));
+    await fireEvent.click(screen.getByRole('menuitem', { name: 'Sessions' }));
+    history.back();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Reddit' })));
+  });
+
   it('restores the Settings category on Back from Sessions', async () => {
     history.replaceState(null, '', '#settings/accessibility');
     render(App);

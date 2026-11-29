@@ -425,7 +425,7 @@
     const returning = next === 'Sites' && returnSite;
     if (returning) siteId = returning;
     if (page === 'Sites') history.replaceState({
-      ...history.state, page, siteId, ...(fromSite ? { settingsReturnSite: fromSite } : {}),
+      ...history.state, page, siteId, settingsReturnSite: fromSite,
     }, '');
     else if (page === 'Home') history.replaceState({ ...history.state, sessionsFromHomeAction: event.currentTarget === sessionsOpen }, '');
     returnSite = fromSite ?? (next === 'Settings' ? returnSite : undefined);
@@ -523,7 +523,7 @@
     if (nativeMacToolbar && !event.defaultPrevented && !event.repeat && event.metaKey &&
       !event.ctrlKey && !event.altKey && !event.shiftKey && event.key === '[') {
       event.preventDefault();
-      history.back();
+      if (!document.querySelector('dialog[open]')) history.back();
     }
   }}
   onblur={() => { quickOpen = false; showRuleScope = false; }} />

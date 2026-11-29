@@ -34,6 +34,7 @@
   let error = $state('');
   let removing = $state<string>();
   let add = $state<HTMLButtonElement>();
+  let nextEdit = $state<HTMLButtonElement>();
   let opener: HTMLButtonElement | undefined;
   let dayOpener: HTMLButtonElement | undefined;
   let agendaDay = $state<string>();
@@ -51,11 +52,16 @@
         }) : [],
       ]);
       if (current === request) {
+        const focusedEdit = sessions && nextEdit === document.activeElement ? nextEdit : undefined;
         now = Date.now() / 1000;
         loaded = true;
         entries = result;
         occurrences = dates;
         error = '';
+        if (focusedEdit) {
+          await tick();
+          if (!focusedEdit.isConnected && document.activeElement === document.body) add?.focus();
+        }
       }
     } catch {
       if (current === request) error = 'Could not load schedules.';
@@ -167,7 +173,7 @@
         {@render launch?.()}
         {#if !error && next?.nextAt != null}
           {@const schedule = next.schedule}
-          <button class="tactile-action" type="button" onclick={(event) => edit(schedule, event.currentTarget)}>Edit schedule</button>
+          <button class="tactile-action" type="button" bind:this={nextEdit} onclick={(event) => edit(schedule, event.currentTarget)}>Edit schedule</button>
         {/if}
       </div>
     </div>
@@ -194,7 +200,7 @@
     </div>
   {:else if available}
     <p>Keep focus. running or minimized to start scheduled sessions.</p>
-    {#if entries.length === 0 && !error}<p>No scheduled starts yet.</p>{/if}
+    {#if loaded && entries.length === 0 && !error}<p>No scheduled starts yet.</p>{/if}
     <ul>
       {#each entries as { schedule, nextAt, outcome } (schedule.id)}
         {@const label = nextAt === null ? `${dateLabel(schedule.date, { dateStyle: 'medium' })} · ${schedule.time} · ${schedule.zone}` : occurrenceLabel(nextAt, schedule.zone)}
