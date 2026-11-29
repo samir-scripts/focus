@@ -1,6 +1,13 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
-import { afterEach, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { afterEach, expect, it, vi } from 'vitest';
+import { isTauri } from '@tauri-apps/api/core';
 import App from './App.svelte';
+
+vi.mock('@tauri-apps/api/core', async importOriginal => ({
+  ...await importOriginal<object>(),
+  isTauri: vi.fn(() => false),
+  invoke: vi.fn(async () => false),
+}));
 
 const key = 'focus.dashboardLayout';
 const button = (name: string) => screen.getByRole('button', { name });
@@ -12,6 +19,8 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   history.replaceState(null, '', location.pathname);
+  vi.restoreAllMocks();
+  vi.mocked(isTauri).mockReturnValue(false);
 });
 
 it.each([null, '{', '{}', '["obsolete"]'])('restores the default for %s', async saved => {
@@ -53,7 +62,7 @@ it('deduplicates, isolates drafts, and saves order across relaunch', async () =>
   await fireEvent.click(up);
   expect(order()).toEqual(['Screen Time', 'Sessions', 'Calendar', 'Reading']);
   expect((up as HTMLButtonElement).disabled).toBe(true);
-  expect(document.activeElement).toBe(button('Move Screen Time down'));
+  expect(document.activeElement).toBe(checkbox('Screen Time'));
   await fireEvent.click(button('Save'));
   cleanup();
   render(App);
@@ -69,4 +78,51 @@ it('returns to Home from its editor through Quick switch without saving', async 
   expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Home' }));
   expect(button('Open sessions')).toBeTruthy();
   expect(localStorage.getItem(key)).toBeNull();
+});
+
+it('opens enabled Reading from Quick switch even when hidden on Home', async () => {
+  localStorage.setItem(key, '["Sessions"]');
+  const open = vi.fn(async () => {});
+  const save = vi.fn();
+  render(App, { readingBridge: {
+    settings: async () => ({ enabled: true, feeds: [], page: 'https://example.com' }),
+    preview: vi.fn(), save, reset: vi.fn(), open, article: vi.fn(), onConfirmed: async () => () => {},
+  } });
+  await fireEvent.click(button('Quick switch'));
+  await fireEvent.click(await screen.findByRole('menuitem', { name: 'Reading' }));
+  expect(open).toHaveBeenCalledWith(false);
+  expect(save).not.toHaveBeenCalled();
+});
+
+it('only offers Calendar in Quick switch while it is saved on Home', async () => {
+  vi.mocked(isTauri).mockReturnValue(true);
+  localStorage.setItem(key, '["Sessions"]');
+  render(App, { browserBridge: null, startGrace: null, readingBridge: undefined });
+  await fireEvent.click(button('Quick switch'));
+  expect(screen.queryByRole('menuitem', { name: 'Calendar' })).toBeNull();
+  await fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+  await edit();
+  await fireEvent.click(checkbox('Calendar'));
+  await fireEvent.click(button('Save'));
+  await fireEvent.click(button('Quick switch'));
+  await fireEvent.click(screen.getByRole('menuitem', { name: 'Calendar' }));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Calendar' })));
+});
+
+it('preserves the saved layout and draft when saving fails and can retry', async () => {
+  localStorage.setItem(key, '["Sessions"]');
+  render(App);
+  await edit();
+  await fireEvent.click(checkbox('Sessions'));
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
+    throw new DOMException('Storage is full', 'QuotaExceededError');
+  });
+  await fireEvent.click(button('Save'));
+  expect(screen.getByRole('alert').textContent).toMatch(/could not save/i);
+  expect(checkbox('Sessions').checked).toBe(false);
+  expect(localStorage.getItem(key)).toBe('["Sessions"]');
+  await fireEvent.click(button('Save'));
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByText(/Your dashboard is empty/)).toBeTruthy();
+  expect(localStorage.getItem(key)).toBe('[]');
 });

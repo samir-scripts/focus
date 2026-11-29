@@ -124,8 +124,14 @@
   }
 
   async function closeDashboard(save: boolean) {
+    actionError = '';
     if (save && dashboardDraft) {
-      localStorage.setItem(dashboardKey, JSON.stringify(dashboardDraft));
+      try {
+        localStorage.setItem(dashboardKey, JSON.stringify(dashboardDraft));
+      } catch {
+        actionError = 'Could not save dashboard layout. Try again.';
+        return;
+      }
       dashboardLayout = dashboardDraft;
     }
     dashboardDraft = null;
@@ -149,7 +155,7 @@
     }
     dashboardDraft = next;
     await tick();
-    if (control.disabled) row?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    if (control.disabled) row?.querySelector<HTMLInputElement>('input')?.focus();
     else control.focus();
   }
   let browserState = $state.raw<BrowserState>();
@@ -540,7 +546,8 @@
   let quickMenu = $state<HTMLDivElement>();
   let quickOpen = $state(false);
   let quickPages = $derived<(Page | 'Reading' | 'Calendar')[]>([
-    'Home', ...(isTauri() ? ['Calendar' as const] : []), ...(readingSettings?.enabled ? ['Reading' as const] : []),
+    'Home', ...(isTauri() && dashboardLayout.includes('Calendar') ? ['Calendar' as const] : []),
+    ...(readingSettings?.enabled ? ['Reading' as const] : []),
     'Sessions', ...pages,
   ]);
   async function openQuick(last = false) {
@@ -615,20 +622,18 @@
               quickOpen = false;
               mark?.focus();
               if (entry === 'Home' && dashboardDraft) {
-                dashboardDraft = null;
-                void tick().then(() => heading?.focus());
+                void closeDashboard(false).then(() => heading?.focus());
                 return;
               }
-              if (entry === 'Reading' && dashboardLayout.includes('Reading')) {
+              if (entry === 'Reading') {
                 void showReading().catch(() => { void openPage('Home', event).then(() => heading?.focus()); });
                 return;
               }
-              if (entry === 'Calendar' || entry === 'Reading') {
-                dashboardDraft = null;
+              if (entry === 'Calendar') {
+                if (dashboardDraft) void closeDashboard(false);
                 void openPage('Home', event).then(async () => {
                   await tick();
-                  const calendar = entry === 'Calendar'
-                    ? document.querySelector<HTMLElement>('.dashboard-calendar h2:not(header[hidden] h2)') : null;
+                  const calendar = document.querySelector<HTMLElement>('.dashboard-calendar h2:not(header[hidden] h2)');
                   (calendar ?? heading)?.focus();
                 });
                 return;
@@ -749,7 +754,7 @@
                 <section class="dashboard-rule dashboard-screen-time" aria-label="Screen Time">
                   {#if reviewStatistics}
                     {#await reviewStatistics() then { default: Review }}
-                      <Review heading={screenTimeHeading} />
+                      <Review heading={screenTimeHeading} compact />
                     {/await}
                   {:else}
                     {@render screenTimeHeading()}
@@ -764,7 +769,7 @@
                 <header class="dashboard-header dashboard-editor-header">
                   <h1 class="toner-type" tabindex="-1" bind:this={heading}>Edit dashboard</h1>
                   <div class="dashboard-actions">
-                    <button type="button" class="outline dashboard-save" onclick={() => closeDashboard(false)}>Cancel</button>
+                    <button type="button" class="outline" onclick={() => closeDashboard(false)}>Cancel</button>
                     <button type="button" class="outline dashboard-save" onclick={() => closeDashboard(true)}>Save</button>
                   </div>
                 </header>
@@ -1275,7 +1280,7 @@
   .dashboard-edit-row button.outline { min-width: 30px; min-height: 32px; padding-inline: 4px; }
   .dashboard-edit-row button:disabled { opacity: .5; }
   .dashboard-actions .dashboard-save:not(:hover, :active) { background: var(--accent); color: var(--on-accent); }
-  .dashboard-actions .dashboard-save { min-height: 32px; }
+  .dashboard-actions .outline { min-height: 32px; }
   .dashboard-classic, .dashboard-flow { display: grid; gap: 20px; align-items: start; }
   .dashboard-classic { grid-template-columns: minmax(210px, 30%) minmax(0, 1fr); }
   .dashboard-flow { grid-template-columns: minmax(0, 1fr); }
