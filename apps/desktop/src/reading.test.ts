@@ -9,10 +9,31 @@ it('reads actual pinned Glance RSS/Atom results, retaining successes during part
   const preview = parsePreview(partial);
   expect(preview.state).toBe('partial');
   expect(preview.items).toEqual([
-    { title: 'Newest & literal <script>', source: 'Renamed fixture', url: 'https://example.com/new' },
-    { title: 'Atom story', source: 'Atom fixture', url: 'https://example.com/atom' },
-    { title: 'Old story', source: 'Renamed fixture', url: 'https://example.com/old' },
+    { title: 'Newest & literal <script>', source: 'Renamed fixture', url: 'https://example.com/new', mark: 'neutral' },
+    { title: 'Atom story', source: 'Atom fixture', url: 'https://example.com/atom', mark: 'neutral' },
+    { title: 'Old story', source: 'Renamed fixture', url: 'https://example.com/old', mark: 'neutral' },
   ]);
+});
+
+it('requires matching allowlisted article and publisher origins, not the feed label', () => {
+  const nasa = 'https://www.nasa.gov';
+  for (const [article, publisher, mark] of [
+    [nasa, nasa, 'nasa'],
+    ['https://science.nasa.gov', nasa, 'nasa'],
+    ['https://science.nasa.gov.example.org', nasa, 'neutral'],
+    [nasa, 'https://example.org', 'neutral'],
+    ['https://www.nasa.gov.example.org', nasa, 'neutral'],
+    [nasa, 'https://www.nasa.gov@example.org', 'neutral'],
+    [nasa, 'https://www.nasa.gov:8443', 'neutral'],
+    [nasa, 'not a URL', 'neutral'],
+  ]) {
+    const html = partial.replace('https://example.com/new', `${article}/new`)
+      .replace('href="https://example.com"', `href="${publisher}"`)
+      .replace('Renamed fixture', '&lt;b&gt;NASA&lt;/b&gt;');
+    expect(parsePreview(html).items[0]).toMatchObject({
+      mark, source: '<b>NASA</b>', title: 'Newest & literal <script>',
+    });
+  }
 });
 
 it('distinguishes a valid empty feed and an unavailable feed', () => {

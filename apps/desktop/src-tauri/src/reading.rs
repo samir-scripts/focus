@@ -160,6 +160,10 @@ impl Glance {
             fs::set_permissions(&executable, fs::Permissions::from_mode(0o700)).map_err(|_| "Could not enable Glance.")?;
         }
         let config = directory.path().join("glance.yml");
+        let assets = directory.path().join("assets");
+        fs::create_dir(&assets).and_then(|()| {
+            fs::write(assets.join("reading-marks.css"), include_bytes!("../../src/reading-marks.css"))
+        }).map_err(|_| "Could not prepare Reading styles.")?;
         let client = client(Duration::from_millis(250))?;
         for _ in 0..3 {
             let reservation = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).map_err(|_| "Could not reserve a local port.")?;
@@ -194,7 +198,8 @@ fn config_text(port: u16, feeds: &[Subscription], health_slug: &str) -> String {
     // Glance expands variables on the raw YAML. Encode dollars before parsing
     // so subscription data cannot trigger interpolation or secret resolution.
     json!({
-        "server": {"host": "127.0.0.1", "port": port},
+        "server": {"host": "127.0.0.1", "port": port, "assets-path": "assets"},
+        "theme": {"custom-css-file": "/assets/reading-marks.css"},
         "pages": [
             {"name": "Reading", "slug": "reading", "hide-desktop-navigation": true,
              "columns": [{"size": "full", "widgets": [{"type": "rss", "title": "Reading", "feeds": feeds, "limit": 25, "collapse-after": -1}]}]},

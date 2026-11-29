@@ -1,0 +1,35 @@
+/* Original Focus glyphs: a page and a telescope. No publisher artwork. */
+.reading-headline,
+.widget-type-rss .widget-content > ul > li {
+  --reading-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 2h10v12H3zM5 4v8h6V4zM6 6h4v1H6zM6 9h4v1H6z' fill-rule='evenodd'/%3E%3C/svg%3E");
+}
+
+/* Match the literal HTTPS authority boundary; source names never select a mark.
+   Keep aligned with isNasaLink in reading.ts and the pinned RSS template. */
+.reading-headline[data-mark='nasa'],
+.widget-type-rss .widget-content > ul > li:has(> a.title:is([href='https://www.nasa.gov'], [href^='https://www.nasa.gov/'], [href='https://science.nasa.gov'], [href^='https://science.nasa.gov/'])):has(> .list-horizontal-text a:is([href='https://www.nasa.gov'], [href^='https://www.nasa.gov/'], [href='https://science.nasa.gov'], [href^='https://science.nasa.gov/'])) {
+  --reading-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 8l9-6 3 4-9 6zM8 9h2v2l3 3h-2l-2-2-2 2H5l3-3z'/%3E%3C/svg%3E");
+}
+
+.reading-headline::before,
+.widget-type-rss .widget-content > ul > li::before {
+  content: '';
+  inline-size: 1.25em;
+  block-size: 1.25em;
+  background: currentColor;
+  mask: var(--reading-glyph) center / contain no-repeat;
+  forced-color-adjust: none;
+  pointer-events: none;
+}
+
+.widget-type-rss .widget-content > ul > li {
+  position: relative;
+  padding-inline-start: 1.9em;
+  overflow-wrap: anywhere;
+}
+
+.widget-type-rss .widget-content > ul > li::before {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: 0;
+}
