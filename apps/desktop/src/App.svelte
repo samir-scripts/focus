@@ -4,7 +4,6 @@
   import TypewriterMark from '@focus/ui/TypewriterMark.svelte';
   import { isTauri } from '@tauri-apps/api/core';
   import { palettes, readAppearance, saveAppearance, type Mode, type Palette, type PaletteMode } from './appearance';
-  import PrintImpression from './PrintImpression.svelte';
   import { sites as curatedSites } from './sites';
   import BrowserSettings from './BrowserSettings.svelte';
   import SettingsPrint from './SettingsPrint.svelte';
@@ -36,6 +35,9 @@
   const loadSettingsModel = (key: Category) => import('./title-model/settings-models').then(
     ({ settingsTitleModel }) => settingsTitleModel(key)
   );
+  const loadStatisticsModels = () => import('./title-model/statistics-models');
+  const reviewStatistics = import.meta.env.DEV && import.meta.env.VITE_FOCUS_STATISTICS_REVIEW === '1'
+    ? () => import('./StatisticsReview.svelte') : undefined;
 
   let {
     browserBridge = isTauri() ? nativeBrowserBridge : null,
@@ -645,6 +647,7 @@
       {/if}
       {#key page}
         <div class="page" class:home-page={page === 'Home'} class:sessions-layout={page === 'Sessions'}
+          class:statistics-page={page === 'Statistics'}
           class:reveal={revealPage && (page === 'Settings' || page === 'Sessions')}>
           {#if page === 'Home'}
               <div class="dashboard">
@@ -778,13 +781,36 @@
               {/key}
             {/if}
           {:else if page === 'Statistics'}
-            <header class="page-heading" class:reveal={revealPage}>
+            <header class="page-heading statistics-title" class:reveal={revealPage}>
+              {#if appearance.printIllustrations}
+                {#await loadStatisticsModels() then { statisticsModel }}
+                  <TitleModel model={statisticsModel} label="Statistics bar graph model"
+                    illustrations={appearance.printIllustrations} paused={appearance.tonerPaused}
+                    themeKey={`${appearance.mode}:${appearance.light}:${appearance.dark}`} />
+                {/await}
+              {/if}
               <h1 tabindex="-1" bind:this={heading}>Statistics</h1>
             </header>
-            <section class="details statistics-empty">
-              <h2 class:reveal={revealPage}>No time recorded</h2>
-              {#if appearance.printIllustrations}
-                <div class="impression sheet"><PrintImpression variant="sheet" /></div>
+            {#snippet screenTimeHeading()}
+              <div class="statistics-title screen-time-title">
+                {#if appearance.printIllustrations}
+                  {#await loadStatisticsModels() then { hourglassModel }}
+                    <TitleModel model={hourglassModel} label="Screen Time hourglass"
+                      illustrations={appearance.printIllustrations} paused={appearance.tonerPaused}
+                      themeKey={`${appearance.mode}:${appearance.light}:${appearance.dark}`} />
+                  {/await}
+                {/if}
+                <h2>Screen Time</h2>
+              </div>
+            {/snippet}
+            <section class="details" aria-label="Screen Time">
+              {#if reviewStatistics}
+                {#await reviewStatistics() then { default: Review }}
+                  <Review heading={screenTimeHeading} />
+                {/await}
+              {:else}
+                {@render screenTimeHeading()}
+                <p class:reveal={revealPage}>Screen Time data is unavailable.</p>
               {/if}
             </section>
           {:else}
@@ -1108,6 +1134,7 @@
   /* Keep page content on the solid canvas. */
   .page, .browser-error { background: var(--canvas); }
   .page { max-width: 760px; }
+  .statistics-page { max-width: 1112px; margin-inline: auto; }
   .page:not([hidden]) { display: flow-root; }
 
   main.home { padding: 0; }
@@ -1287,7 +1314,11 @@
   .site-heading h1 { font: 800 50px/.98 var(--font-display); --toner-sweep-width: 72px; }
   .site-heading h1 > span { display: block; }
   h1:focus { outline: none; }
-  .statistics-empty { display: flex; justify-content: space-between; gap: 16px; }
+  .statistics-title { display: flex; align-items: center; gap: 9px; }
+  .statistics-title :is(h1, h2) { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .statistics-title h1 { font: 800 36px/1 var(--font-display); }
+  .screen-time-title h2 { font-size: 20px; }
+  .screen-time-title { --title-model-size: 56px; }
   .site-title-row { padding-bottom: 12px; }
   .site-heading {
     display: grid; grid-template-columns: 80px minmax(0, 1fr);
@@ -1307,8 +1338,6 @@
     .site-title-model { display: none; }
     .site-title-mark .site-mark { display: grid; color: CanvasText; }
   }
-  .impression { pointer-events: none; }
-  .sheet { width: 192px; max-width: 100%; }
   h2, legend { font-size: 15px; font-weight: 700; }
   p { margin-top: 4px; font-size: 15px; color: var(--muted); overflow-wrap: anywhere; }
   .host { grid-column: 2; margin-top: -3px; font-family: var(--font-code); font-size: 14px; letter-spacing: .03em; }
@@ -1460,7 +1489,6 @@
     li button { gap: 8px; padding-inline: 8px; }
     .site-heading { grid-template-columns: 60px minmax(0, 1fr); grid-template-rows: minmax(48px, auto) auto; column-gap: 8px; }
     .site-title-mark { margin-top: 24px; --title-model-size: 56px; }
-    .statistics-empty { flex-direction: column; }
   }
 
   @media (max-width: 340px) {
@@ -1470,7 +1498,6 @@
 
   @media (forced-colors: active) {
     .brand[aria-current]::after, .nav-items::after { forced-color-adjust: none; background: CanvasText; }
-    .impression { display: none; }
     button:not(:disabled, [aria-disabled='true']):is(:hover, :active), .appearances label:is(:hover, :active) {
       forced-color-adjust: none;
       background: Highlight;
