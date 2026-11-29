@@ -26,10 +26,11 @@ fn inside_drag_region(x: f64, from_top: f64, width: f64, zoom: f64) -> bool {
     }
     let width = width / zoom;
     let x = x / zoom;
-    let (home_width, nav_width) = if width <= COMPACT_WIDTH { (112.0, 130.0) } else { (124.0, 148.0) };
-    let nav_left = width - nav_width;
+    let home_width = if width <= COMPACT_WIDTH { 112.0 } else { 148.0 };
+    let nav_left = width - 120.0;
     let home_left = ((width - home_width) / 2.0).min(nav_left - home_width).max(TRAFFIC_INSET);
-    x < nav_left && !(home_left..home_left + home_width).contains(&x)
+    !((4.0..41.0).contains(&(from_top / zoom))
+        && (x >= nav_left || (home_left..home_left + home_width).contains(&x)))
 }
 
 pub(super) fn install(app: &tauri::App) -> Result<(), Box<dyn Error>> {
@@ -108,15 +109,17 @@ mod tests {
     #[test]
     fn separates_zoomed_navigation_and_content_from_draggable_toolbar() {
         for zoom in [0.8, 1.0, 2.0] {
-            let navigation = 960.0 - if zoom >= 2.0 { 130.0 } else { 148.0 } * zoom;
-            assert!(inside_drag_region(navigation - 1.0, 45.0 * zoom, 960.0, zoom));
+            let navigation = 960.0 - 120.0 * zoom;
+            assert!(inside_drag_region(navigation - 1.0, 23.0 * zoom, 960.0, zoom));
             assert!(!inside_drag_region(navigation, 23.0 * zoom, 960.0, zoom));
             assert!(!inside_drag_region(480.0, 23.0 * zoom, 960.0, zoom));
             assert!(!inside_drag_region(100.0, 46.0 * zoom, 960.0, zoom));
         }
         assert!(inside_drag_region(150.0, 40.0, 635.0, 2.0));
-        assert!(!inside_drag_region(155.0, 40.0, 635.0, 2.0));
-        assert!(!inside_drag_region(374.0, 40.0, 635.0, 2.0));
-        assert!(!inside_drag_region(375.0, 40.0, 635.0, 2.0));
+        assert!(!inside_drag_region(171.0, 40.0, 635.0, 2.0));
+        assert!(!inside_drag_region(378.0, 40.0, 635.0, 2.0));
+        assert!(!inside_drag_region(390.0, 40.0, 635.0, 2.0));
+        assert!(!inside_drag_region(395.0, 40.0, 635.0, 2.0));
+        assert!(inside_drag_region(317.0, 90.0, 635.0, 2.0));
     }
 }

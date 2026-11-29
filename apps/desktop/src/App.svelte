@@ -49,6 +49,12 @@
   } = $props();
 
   const pages = ['Sites', 'Statistics', 'Settings'] as const;
+  // Original 16px toolbar marks from the Packet 08 frozen desktop replay.
+  const toolbarIcons = {
+    Sites: 'M5 0h6v1H5zM5 14h6v1H5zM3 1h2v1H3zM7 1h2v1H7zM11 1h2v1h-2zM3 13h2v1H3zM7 13h2v1H7zM11 13h2v1h-2zM2 2h1v1H2zM6 2h1v1H6zM9 2h1v1H9zM13 2h1v1h-1zM2 12h1v1H2zM6 12h1v1H6zM9 12h1v1H9zM13 12h1v1h-1zM1 3h1v2H1zM5 3h1v2H5zM10 3h1v2h-1zM14 3h1v2h-1zM1 10h1v2H1zM5 10h1v2H5zM10 10h1v2h-1zM14 10h1v2h-1zM0 5h16v1H0zM0 9h16v1H0zM0 6h1v3H0zM4 6h1v3H4zM11 6h1v3h-1zM15 6h1v3h-1z',
+    Statistics: 'M11 1h3v12h-3zM7 4h3v9H7zM3 8h3v5H3zM1 13h14v1H1z',
+    Settings: 'M6 0h4v3H6zM2 2h2v1H2zM12 2h2v1h-2zM2 3h12v1H2zM3 4h4v1H3zM9 4h4v1H9zM3 5h3v1H3zM10 5h3v1h-3zM0 6h5v1H0zM11 6h5v1h-5zM0 7h4v2H0zM12 7h4v2h-4zM0 9h5v1H0zM11 9h5v1h-5zM3 10h3v1H3zM10 10h3v1h-3zM3 11h4v1H3zM9 11h4v1H9zM2 12h12v1H2zM2 13h2v1H2zM12 13h2v1h-2zM6 13h4v3H6z',
+  };
   const nativeMacToolbar = isTauri() && navigator.platform.startsWith('Mac');
   const modes = [
     { value: 'system', label: 'System' },
@@ -466,35 +472,25 @@
   let mark = $state<HTMLButtonElement>();
   let quickMenu = $state<HTMLDivElement>();
   let quickOpen = $state(false);
-  let index = $state(0);
-  let heldClick = false;
-  let hold: { id: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | undefined;
   let quickPages = $derived<(Page | 'Reading' | 'Sessions' | 'Calendar')[]>([
-    'Home', ...(openSessions ? ['Sessions' as const] : []), ...(isTauri() ? ['Calendar' as const] : []),
-    ...(readingSettings?.enabled ? ['Reading' as const] : []), ...pages,
+    'Home', ...(isTauri() ? ['Calendar' as const] : []), ...(readingSettings?.enabled ? ['Reading' as const] : []),
+    ...(openSessions ? ['Sessions' as const] : []), ...pages,
   ]);
-  function cancelHold() {
-    if (hold) clearTimeout(hold.timer);
-    hold = undefined;
-  }
-  function pressMark(event: PointerEvent) {
-    if (event.button !== 0 || !event.isPrimary) return;
-    heldClick = false;
-    cancelHold();
-    hold = { id: event.pointerId, x: event.clientX, y: event.clientY, timer: setTimeout(() => {
-      cancelHold();
-      heldClick = true;
-      void focusQuick(0);
-    }, 500) };
-  }
-  function moveMark(event: PointerEvent) {
-    if (hold?.id === event.pointerId && Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > 8) cancelHold();
-  }
-  async function focusQuick(next: number) {
+  async function openQuick(last = false) {
     quickOpen = true;
-    index = (next + quickPages.length) % quickPages.length;
     await tick();
-    quickMenu?.querySelectorAll('button')[index]?.focus();
+    quickMenu?.querySelector<HTMLButtonElement>(last ? 'button:last-child' : 'button:first-child')?.focus();
+  }
+  function toggleQuick() {
+    if (quickOpen) {
+      quickOpen = false;
+      mark?.focus();
+    } else void openQuick();
+  }
+  function quickTriggerKey(event: KeyboardEvent) {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    void openQuick(event.key === 'ArrowUp');
   }
   function quickKey(event: KeyboardEvent) {
     if (event.key === 'Escape') {
@@ -504,8 +500,12 @@
       mark?.focus();
       quickOpen = false;
       return;
-    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      void focusQuick(index + (event.key === 'ArrowDown' ? 1 : -1));
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End') {
+      const items = [...(quickMenu?.querySelectorAll('button') ?? [])];
+      const index = items.indexOf(document.activeElement as HTMLButtonElement);
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 :
+        (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      items[next]?.focus();
     } else return;
     event.preventDefault();
   }
@@ -516,10 +516,9 @@
 </script>
 
 <svelte:document onvisibilitychange={() => windowHidden = document.hidden} />
-<svelte:window onhashchange={followSettingsHash} onpopstate={followSettingsHash} onpointerdown={outsideQuick} onpointerup={cancelHold}
-  onpointermove={moveMark} onpointercancel={cancelHold}
+<svelte:window onhashchange={followSettingsHash} onpopstate={followSettingsHash} onpointerdown={outsideQuick}
   onkeydown={(event) => { if (event.key === 'Escape') showRuleScope = false; }}
-  onblur={() => { cancelHold(); quickOpen = false; showRuleScope = false; }} />
+  onblur={() => { quickOpen = false; showRuleScope = false; }} />
 
 {#if pendingPair}
   {#key pendingPair.id}
@@ -531,20 +530,15 @@
   {#if !sessionsWindow}
   <header class="toolbar" class:native-mac={nativeMacToolbar}>
     <nav aria-label="Main" class:move-indicator={revealPage} data-page={page}>
-      <button type="button" class="brand" aria-label="Home" title="Home" bind:this={mark}
-        aria-haspopup="menu" aria-expanded={quickOpen} onpointerdown={pressMark} ondragstart={cancelHold}
-        onkeydown={(event) => { if (event.key === 'ArrowDown') { event.preventDefault(); void focusQuick(0); } }}
-        aria-current={page === 'Home' ? 'page' : undefined} onclick={(event) => {
-          if (heldClick && event.detail > 0) { heldClick = false; return; }
-          quickOpen = false;
-          void openPage('Home', event);
-        }}>
+      <button type="button" class="brand" aria-label="Quick switch" title="Quick switch" bind:this={mark}
+        aria-haspopup="menu" aria-expanded={quickOpen} aria-current={page === 'Home' ? 'page' : undefined}
+        onkeydown={quickTriggerKey} onclick={toggleQuick}>
         <TypewriterMark size={32} /> <span class="toner-type">focus<span class="brand-stop">.</span></span>
       </button>
       {#if quickOpen}
         <div class="quick-menu" role="menu" aria-label="Quick switch" tabindex="-1" bind:this={quickMenu} onkeydown={quickKey}>
-          {#each quickPages as entry, i}
-            <button type="button" role="menuitem" tabindex={index === i ? 0 : -1} onclick={(event) => {
+          {#each quickPages as entry (entry)}
+            <button type="button" role="menuitem" tabindex="-1" aria-current={page === entry ? 'page' : undefined} onclick={(event) => {
               quickOpen = false;
               mark?.focus();
               if (entry === 'Reading') {
@@ -566,20 +560,9 @@
       <div class="nav-items">
         {#each pages as entry}
           <button type="button" aria-label={entry} title={entry} aria-current={page === entry ? 'page' : undefined}
-            onclick={(event) => openPage(entry, event)}>
-            {#if entry === 'Sites'}
-              Sites
-            {:else}
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                {#if entry === 'Statistics'}
-                  <path d="M5 19v-5m7 5V9m7 10V4" stroke-width="2.5" />
-                {:else}
-                  <path d="M10 3.5h4l.6 2.4 1.7 1 2.4-.7 2 3.5-1.8 1.7v2l1.8 1.7-2 3.5-2.4-.7-1.7 1-.6 2.4h-4l-.6-2.4-1.7-1-2.4.7-2-3.5 1.8-1.7v-2L3.3 9.7l2-3.5 2.4.7 1.7-1z" />
-                  <circle cx="12" cy="12.4" r="2.7" />
-                {/if}
-              </svg>
-            {/if}
+            onclick={(event) => { quickOpen = false; void openPage(entry, event); }}>
+            <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges"
+              aria-hidden="true" focusable="false"><path d={toolbarIcons[entry]} /></svg>
           </button>
         {/each}
       </div>
@@ -956,8 +939,8 @@
   .toolbar, .library, main { isolation: isolate; position: relative; }
 
   .toolbar {
-    --home-target: 124px;
-    --navigation-width: 148px;
+    --home-target: 148px;
+    --navigation-width: 120px;
     --traffic-inset: 0px;
     display: flex;
     min-height: 46px;
@@ -977,8 +960,8 @@
 
   nav .brand {
     position: absolute;
-    inset-inline-start: max(var(--traffic-inset), min(calc((100% - var(--home-target)) / 2), calc(100% - var(--navigation-width) - var(--home-target))));
-    inset-block: 0;
+    inset-inline-start: var(--brand-start);
+    inset-block-start: 5px;
     display: flex;
     justify-content: center;
     gap: 6px;
@@ -989,14 +972,20 @@
   .quick-menu {
     position: absolute;
     z-index: 2;
-    inset-block-start: 100%;
-    inset-inline-start: max(var(--traffic-inset), min(calc((100% - var(--home-target)) / 2), calc(100% - var(--navigation-width) - var(--home-target))));
-    min-width: var(--home-target);
-    border: 1px solid var(--ink);
+    /* Start below AppKit's drag band, including the menu's border. */
+    inset-block-start: calc(100% + 1px);
+    inset-inline-start: clamp(0px, calc(var(--brand-start) + (var(--home-target) - 165px) / 2), 100% - 165px);
+    box-sizing: border-box;
+    width: min(165px, 100%);
+    max-height: calc(100dvh - 46px);
+    overflow: auto;
+    padding: 3px;
+    border: 1px solid var(--edge);
     border-radius: var(--radius-control);
     background: var(--surface);
   }
-  nav .quick-menu button { width: 100%; justify-content: start; padding-inline: 10px; }
+  nav .quick-menu button { width: 100%; min-height: 30px; justify-content: start; padding-inline: 8px; }
+  .quick-menu [aria-current] { font-weight: 700; }
   .brand-stop { color: var(--secondary); }
   .brand[aria-current]::after {
     content: '';
@@ -1007,9 +996,14 @@
     pointer-events: none;
   }
 
-  .toolbar > nav { position: relative; display: flex; justify-content: end; width: 100%; }
+  .toolbar > nav {
+    --brand-start: max(var(--traffic-inset), min(calc((100% - var(--home-target)) / 2), calc(100% - var(--navigation-width) - var(--home-target))));
+    position: relative;
+    display: flex;
+    justify-content: end;
+    width: 100%;
+  }
   .nav-items {
-    --sites-target: 60px;
     --nav-gap: 2px;
     position: relative;
     box-sizing: border-box;
@@ -1018,7 +1012,7 @@
     width: var(--navigation-width);
     gap: var(--nav-gap);
     align-items: center;
-    padding-inline: 4px 8px;
+    padding-inline-end: 8px;
   }
   ul { display: grid; margin: 0; padding: 0; list-style: none; }
   li { min-width: 0; }
@@ -1045,22 +1039,21 @@
     border-radius: var(--radius-control);
     color: var(--ink);
   }
-  .nav-items button:first-child { width: var(--sites-target); font-weight: 700; }
   nav button:focus-visible { outline-offset: -2px; }
   nav .brand:focus-visible { outline-offset: -3px; }
   .nav-items::after {
     content: '';
     position: absolute;
-    inset: auto auto 0 4px;
+    inset: auto auto 4px 9px;
     width: 18px;
     height: 2px;
     background: var(--accent);
     pointer-events: none;
-    transform: translateX(var(--indicator-left, calc((var(--sites-target) - 18px) / 2)));
+    transform: translateX(var(--indicator-left, 0px));
   }
   nav[data-page='Home'] .nav-items::after { display: none; }
-  nav[data-page='Statistics'] .nav-items { --indicator-left: calc(var(--sites-target) + var(--nav-gap) + 9px); }
-  nav[data-page='Settings'] .nav-items { --indicator-left: calc(var(--sites-target) + 2 * var(--nav-gap) + 45px); }
+  nav[data-page='Statistics'] .nav-items { --indicator-left: 38px; }
+  nav[data-page='Settings'] .nav-items { --indicator-left: 76px; }
   li button { width: 100%; min-height: 42px; gap: 12px; }
   li button:focus-visible { outline-offset: -4px; }
   .site-mark { display: grid; place-items: center; flex: none; color: var(--muted); }
@@ -1438,8 +1431,7 @@
   }
 
   @media (max-width: 635px) {
-    .toolbar { --home-target: 112px; --navigation-width: 130px; }
-    .nav-items { --sites-target: 50px; --nav-gap: 0px; padding-inline-end: 4px; }
+    .toolbar { --home-target: 112px; }
     nav .brand { font-size: 21px; }
     .with-library { display: flex; flex-direction: column; }
     .library { padding: 8px 12px; border-inline-end: 0; border-bottom: 1px solid var(--divider); }
@@ -1461,6 +1453,7 @@
   }
 
   @media (forced-colors: active) {
+    .brand[aria-current]::after, .nav-items::after { forced-color-adjust: none; background: CanvasText; }
     .impression { display: none; }
     button:not(:disabled, [aria-disabled='true']):is(:hover, :active), .appearances label:is(:hover, :active) {
       forced-color-adjust: none;
