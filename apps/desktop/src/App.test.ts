@@ -326,6 +326,38 @@ describe('desktop shell', () => {
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
+  it('saves Facebook Reels at the current revision and previews only the saved mode', async () => {
+    const pending = Promise.withResolvers<void>();
+    let revision = 2;
+    let rules: Record<string, boolean> = {};
+    const save = vi.fn(async () => {
+      await pending.promise;
+      revision++;
+      rules = { 'facebook.hide-reels-discovery': true };
+    });
+    render(App, { browserBridge: {
+      state: async () => ({ revision, hideShorts: false, accessibility: { holdSeconds: 15, twoStepConfirmation: false },
+        pending: [], profiles: [], open: null, sites: [{
+          id: 'facebook', label: 'Facebook', hosts: ['facebook.com', 'www.facebook.com'], grayscale: false,
+          entry: { mode: 'allow' }, rules,
+        }] }),
+      scan: async () => ({ supported: true, targets: [] }), install: async () => 'cancelled', removeInstallation: async () => 'cancelled',
+      setContentRules: save, openPairedBrowser: async () => {}, setEntry: async () => {}, setGrayscale: async () => {},
+      setAccessibility: async () => {}, designateSite: async () => '', decidePair: async () => {}, revoke: async () => {},
+    } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Sites' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Facebook' }));
+    expect((await screen.findByRole<HTMLInputElement>('radio', { name: 'Off' })).checked).toBe(true);
+    expect(screen.queryByRole('checkbox', { name: /hide recommended|hide suggestion/i })).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Reels discovery' }));
+    await fireEvent.click(screen.getByRole('radio', { name: 'Hide discovery' }));
+    expect(save).toHaveBeenCalledWith(2, { site: 'facebook', reelsMode: 'hideDiscovery' });
+    expect(screen.queryByText('Reels discovery feed hidden.')).toBeNull();
+    pending.resolve();
+    const after = await screen.findByRole('region', { name: 'With rules' });
+    expect(await within(after).findByText('Reels discovery feed hidden.')).toBeTruthy();
+  });
+
   it('shows the missing schemes and aliases instead of claiming partial grants are applied', async () => {
     render(App, { browserBridge: {
       state: async () => ({

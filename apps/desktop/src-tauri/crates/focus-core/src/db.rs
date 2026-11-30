@@ -188,7 +188,15 @@ impl Db {
             }
             tx.commit()?;
         }
-        if version(&db)? != 11 { return Err(Error::Database); }
+        if version(&db)? == 11 {
+            let tx = db.transaction_with_behavior(Immediate)?;
+            if version(&tx)? == 11 {
+                tx.execute_batch(include_str!("../migrations/012.sql"))?;
+                tx.pragma_update(None, "user_version", 12)?;
+            }
+            tx.commit()?;
+        }
+        if version(&db)? != 12 { return Err(Error::Database); }
         Ok(Self(db, false))
     }
 
@@ -419,6 +427,7 @@ impl Db {
         if version < 5 && requires_v5(&tx)? { return Err(Error::VersionMismatch); }
         if version < 6 && requires_v6(&tx)? { return Err(Error::VersionMismatch); }
         if version < 7 && requires_v7(&tx)? { return Err(Error::VersionMismatch); }
+        if version < 8 && requires_v8(&tx)? { return Err(Error::VersionMismatch); }
         let revision = policy(&tx)?.0;
         let snapshot = if after == Some(revision) { None } else {
             Some((site_policies(&tx, version)?, accessibility(&tx)?))
@@ -574,6 +583,7 @@ impl Db {
         if protocol < 5 && requires_v5(&tx)? { return Err(Error::VersionMismatch); }
         if protocol < 6 && requires_v6(&tx)? { return Err(Error::VersionMismatch); }
         if protocol < 7 && requires_v7(&tx)? { return Err(Error::VersionMismatch); }
+        if protocol < 8 && requires_v8(&tx)? { return Err(Error::VersionMismatch); }
         if !self.1 && has_entry_policy(&tx)? { return Err(Error::VersionMismatch); }
         if policy(&tx)?.0 != revision { return Err(Error::Stale); }
         let mut check = tx.prepare("SELECT EXISTS(SELECT 1 FROM site_origin WHERE hostname=?1)")?;
@@ -603,6 +613,8 @@ impl Db {
     pub fn set_content_rules(&mut self, expected_revision: u64, rules: model::ContentRules) -> Result<()> {
         use model::ContentRules::*;
         use model::NavigationMode;
+        use model::FacebookReelsMode;
+        let facebook_mode = match rules { Facebook { reels_mode } => Some(reels_mode), _ => None };
         let (site, flags, navigation_mode) = match rules {
             X { hide_for_you: true, open_following: true } |
             Reddit { hide_recommendations: true, hide_all_home: true } => return Err(Error::Invalid),
@@ -615,6 +627,7 @@ impl Db {
             Instagram { hide_suggested_home, hide_reels_discovery, navigation_mode } =>
                 ("instagram", Some([("instagram.hide-suggested-home", hide_suggested_home), ("instagram.hide-reels-discovery", hide_reels_discovery)]), navigation_mode),
             Tiktok { navigation_mode } => ("tiktok", None, Some(navigation_mode)),
+            Facebook { .. } => ("facebook", None, None),
         };
         let tx = self.0.transaction_with_behavior(Immediate)?;
         if policy(&tx)?.0 != expected_revision { return Err(Error::Stale); }
@@ -630,6 +643,16 @@ impl Db {
             ] {
                 changed += tx.execute("UPDATE site_rule SET enabled=?3
                     WHERE site_id=?1 AND rule_id=?1||?2 AND enabled<>?3", params![site, suffix, enabled])?;
+            }
+        }
+        if let Some(mode) = facebook_mode {
+            for (id, enabled) in [
+                ("facebook.hide-reels-home-shelves", mode == FacebookReelsMode::HideHomeShelves),
+                ("facebook.hide-reels-discovery", mode == FacebookReelsMode::HideDiscovery),
+                ("facebook.block-all-reels", mode == FacebookReelsMode::BlockAllReels),
+            ] {
+                changed += tx.execute("UPDATE site_rule SET enabled=?2 WHERE site_id='facebook' AND rule_id=?1 AND enabled<>?2",
+                    params![id, enabled])?;
             }
         }
         if changed != 0 { bump(&tx, site)?; }
@@ -660,6 +683,7 @@ impl Db {
             let v5_required = requires_v5(&tx)?;
             let v6_required = requires_v6(&tx)?;
             let v7_required = requires_v7(&tx)?;
+            let v8_required = requires_v8(&tx)?;
             let block = has_block_policy(&tx)?;
             let entry_unsupported = !self.1 && has_entry_policy(&tx)?;
             let mut q = tx.prepare("SELECT p.id,p.label,p.browser,r.session_id IS NOT NULL,r.ack_revision,r.origins,r.protocol
@@ -673,7 +697,7 @@ impl Db {
                     protocol: r.get(6)?,
                     update_required: r.get::<_, Option<u16>>(6)?.is_some_and(|v| entry_unsupported || (v == 1 && update_required)
                         || (v < 3 && v3_required) || (v < 4 && block && !gecko) || (v < 5 && v5_required)
-                        || (v < 6 && v6_required) || (v < 7 && v7_required)),
+                        || (v < 6 && v6_required) || (v < 7 && v7_required) || (v < 8 && v8_required)),
                     origins: r.get::<_, Option<String>>(5)?.map(|value| serde_json::from_str(&value)).transpose()
                         .map_err(|err| rusqlite::Error::FromSqlConversionFailure(5, rusqlite::types::Type::Text, Box::new(err)))?.unwrap_or_default(),
                 })
@@ -792,6 +816,10 @@ fn requires_v7(conn: &Connection) -> Result<bool> {
         [], |r| r.get(0))?)
 }
 
+fn requires_v8(conn: &Connection) -> Result<bool> {
+    Ok(conn.query_row("SELECT EXISTS(SELECT 1 FROM site_rule WHERE enabled AND site_id='facebook')", [], |r| r.get(0))?)
+}
+
 fn requires_update(conn: &Connection) -> Result<bool> {
     Ok(conn.query_row("SELECT EXISTS(SELECT 1 FROM site_policy WHERE grayscale=1 OR json_extract(entry,'$.mode')<>'allow'
         OR site_id LIKE 'custom:%')", [], |r| r.get(0))?)
@@ -844,7 +872,7 @@ fn site_policies(conn: &Connection, version: u16) -> Result<Vec<SitePolicy>> {
             enabled += value as usize;
             if rule.since <= version { validated.insert(key, value == 1); }
         }
-        if matches!(id.as_str(), "x" | "reddit") && enabled > 1 { return Err(Error::Database); }
+        if matches!(id.as_str(), "x" | "reddit" | "facebook") && enabled > 1 { return Err(Error::Database); }
         sites.push(SitePolicy {
             id, label: row.get(1)?, grayscale: row.get(2)?,
             entry: serde_json::from_slice(json(3)?).map_err(|_| Error::Database)?,

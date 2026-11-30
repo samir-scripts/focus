@@ -1,6 +1,6 @@
 import { catalog } from './sites/catalog';
 
-export const VERSION = 7;
+export const VERSION = 8;
 export type EntryPolicy = { mode: 'allow' } | { mode: 'block' } |
   { mode: 'pause'; seconds: number; finish: 'manual' | 'auto'; frequency: 'visit' | 'page' };
 export type SitePolicy = {
@@ -54,7 +54,7 @@ export function validSnapshot(value: unknown): value is Snapshot {
     const rules = Object.entries(entry.rules);
     const known = catalog.find((site) => site.id === entry.id);
     if (!rules.every(([id, enabled]) => typeof enabled === 'boolean' && known?.rules.some((rule) => rule.id === id))) return false;
-    if ((entry.id === 'x' || entry.id === 'reddit') && rules.filter(([, enabled]) => enabled).length > 1) return false;
+    if ((entry.id === 'x' || entry.id === 'reddit' || entry.id === 'facebook') && rules.filter(([, enabled]) => enabled).length > 1) return false;
     if (keys(entry, 'id', 'rules')) return !!known; // Only for migrating an acknowledged v1 cache.
     if (!keys(entry, 'id', 'label', 'hosts', 'grayscale', 'entry', 'rules') || typeof entry.grayscale !== 'boolean'
       || !validEntry(entry.entry) || !Array.isArray(entry.hosts)) return false;

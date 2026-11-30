@@ -2,6 +2,7 @@ import { startShortsFilter, startHomeRecommendationsFilter } from './sites/youtu
 import { startXFilter, type XMode } from './sites/x';
 import { startRedditFilter, type RedditMode } from './sites/reddit';
 import { startInstagramFilter, trackInstagramDiscovery, type InstagramRules } from './sites/instagram';
+import { startFacebookReels, trackFacebookDiscovery } from './sites/facebook';
 import { findInstagramViewer, findYouTubeViewer, findTikTokViewer, instagramEntry, youtubeEntry, tiktokEntry, shortVideoSite,
   startNavigationLock, trackViewerEntry, type NavigationLock } from './sites/short-video-navigation';
 import type { FeedPolicy } from './sites/feed';
@@ -21,6 +22,9 @@ if (!scope.__focusRules) {
   let instagram: InstagramRules | undefined;
   let stopInstagram: (() => void) | undefined;
   const instagramDiscovery = trackInstagramDiscovery(document);
+  const facebook = location.origin === 'https://www.facebook.com' ? trackFacebookDiscovery(document) : undefined;
+  let facebookMode: FeedPolicy['facebookReels'];
+  let stopFacebook: (() => void) | undefined;
   const videoSite = location.protocol === 'https:' && shortVideoSite(location.hostname);
   const viewerAdapter = videoSite === 'instagram' ? { ...instagramEntry, find: findInstagramViewer }
     : videoSite === 'youtube' ? { ...youtubeEntry, find: findYouTubeViewer }
@@ -58,6 +62,11 @@ if (!scope.__focusRules) {
       instagram = policy?.instagram;
       stopInstagram = instagram ? startInstagramFilter(document, instagram, instagramDiscovery) : undefined;
     }
+    if (facebook && facebookMode !== policy?.facebookReels) {
+      stopFacebook?.();
+      facebookMode = policy?.facebookReels;
+      stopFacebook = facebookMode ? startFacebookReels(document, facebookMode, facebook) : undefined;
+    }
     if (navigation !== policy?.navigation) {
       stopNavigation?.();
       navigation = policy?.navigation;
@@ -67,14 +76,17 @@ if (!scope.__focusRules) {
     grayscale = policy?.grayscale === true;
     reflectGrayscale();
   };
-  chrome.runtime.onMessage.addListener((message: ContentPolicy & { type?: string }, _sender: unknown, respond: (value: object) => void) => {
+  chrome.runtime.onMessage.addListener((message: ContentPolicy & { type?: string; url?: string }, _sender: unknown, respond: (value: object) => void) => {
     if (message?.type === 'focus-policy') {
       const initial = !receivedPolicy;
       receivedPolicy = true;
       set(message, initial);
       respond({ ok: true });
     }
-    if (message?.type === 'focus-route-change') document.dispatchEvent(new Event('focus-route-change'));
+    if (message?.type === 'focus-route-change') {
+      facebook?.observeRoute(message.url);
+      document.dispatchEvent(new Event('focus-route-change'));
+    }
   });
   chrome.runtime.sendMessage({ type: 'focus-content-state' }, (response: ContentPolicy | undefined) => {
     if (chrome.runtime.lastError || receivedPolicy) return;

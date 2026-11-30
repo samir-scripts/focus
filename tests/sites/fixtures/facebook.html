@@ -1,0 +1,77 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Sanitized Facebook Reels fixture</title>
+<style>
+  #viewer { height: 220px; width: 280px; overflow-y: auto; scroll-snap-type: y mandatory; }
+  #viewer > div { height: 220px; scroll-snap-align: start; }
+  video { display: block; width: 220px; height: 140px; background: teal; }
+  #comments { height: 55px; overflow-y: auto; }
+  #comments p { height: 150px; }
+</style>
+<section id="home" role="main">
+  <h3>Create a post</h3><h3>Feed posts</h3>
+  <ul id="navigation"><li><a id="shortcut" href="https://www.facebook.com/reel/?s=tab" role="link"><span>Reels</span></a></li>
+    <li><a id="similar-shortcut" href="/reel/" role="link" title="Reels"><span>More Reels</span></a></li></ul>
+  <button id="late-nav">Mount another navigation item</button>
+  <button id="mount">Mount shelf</button><button id="discovery">Open discovery</button>
+  <article id="friend">Friend post <a id="shared" href="/reel/123/">Shared reel</a></article>
+  <p id="stories">Stories</p><video id="unrelated" controls></video>
+</section>
+<section id="reels" role="main" hidden>
+  <button role="button" aria-label="Next Card" id="advance">Next Card</button>
+  <button role="button" aria-label="Previous Card" id="previous">Previous Card</button>
+  <div id="viewer">
+    <div data-index="0" data-video-id="123" data-video-length="5">
+      <video id="player" controls playsinline></video><button id="play">Play</button><button id="carousel" aria-label="Next items">Carousel</button>
+    </div>
+    <div data-index="1" data-video-id="456" data-video-length="5"><video></video></div>
+  </div>
+</section>
+<aside id="viewer-exits" hidden><a id="close" href="/" aria-label="Close viewer and return to feed">Close</a><a href="/">Back to previous page</a></aside>
+<div id="comments" hidden><div role="textbox" contenteditable="true" aria-label="Write a comment…">Write a comment</div><p>Fictional replies</p></div>
+<output id="actions"></output>
+<script>
+  const $ = (id) => document.getElementById(id);
+  function render() {
+    const viewer = /^\/reel\/(?:(?:123|456)\/?)?$/.test(location.pathname);
+    $('home').hidden = viewer;
+    $('reels').hidden = !viewer;
+    $('viewer-exits').hidden = $('comments').hidden = !viewer;
+  }
+  function discovery(event) {
+    event.preventDefault();
+    history.pushState({}, '', '/reel/'); render();
+    setTimeout(() => { history.replaceState({}, '', '/reel/123/'); render(); }, 100);
+  }
+  $('mount').onclick = () => {
+    if ($('shelf')) return;
+    $('friend').insertAdjacentHTML('beforebegin', '<div id="shelf"><div><h3>Reels</h3></div><a href="/reel/123/">First</a> <a href="/reel/456/">Second</a></div>');
+  };
+  $('advance').onclick = () => {
+    $('actions').textContent = 'Advanced';
+    $('player').parentElement.dataset.videoId = '456';
+    $('viewer').lastElementChild.dataset.videoId = '123';
+    history.replaceState({}, '', '/reel/456/'); render();
+  };
+  $('carousel').onclick = () => $('actions').textContent = 'Carousel changed';
+  $('discovery').onclick = $('shortcut').onclick = discovery;
+  $('late-nav').onclick = () => {
+    if (!$('late-shortcut')) $('navigation').insertAdjacentHTML('beforeend',
+      '<li><a id="late-shortcut" role="link" aria-label="Reels" href="/reel/">Reels</a></li>');
+  };
+  const canvas = document.createElement('canvas'); canvas.width = 32; canvas.height = 16;
+  const ctx = canvas.getContext('2d');
+  let frame = 0;
+  setInterval(() => {
+    ctx.fillStyle = '#397477'; ctx.fillRect(0, 0, 32, 16);
+    ctx.fillStyle = '#ffe5a1'; ctx.fillRect(frame++ % 27, 4, 5, 4);
+  }, 80);
+  $('play').onclick = async () => {
+    const video = $('player');
+    video.srcObject ??= canvas.captureStream(12);
+    try { await video.play(); } catch { /* the blocked policy may pause playback immediately */ }
+  };
+  $('close').onclick = (event) => { event.preventDefault(); history.pushState({}, '', '/'); render(); };
+  addEventListener('popstate', render);
+  render();
+</script>
