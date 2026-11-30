@@ -636,6 +636,7 @@ try {
     'www.instagram.com': join(root, 'tests/sites/fixtures/instagram.html'),
     'www.tiktok.com': viewerFixture,
     'www.facebook.com': join(root, 'tests/sites/fixtures/facebook.html'),
+    'www.linkedin.com': join(root, 'tests/sites/fixtures/linkedin.html'),
   } : {}, selective ? viewerFixture : undefined);
   if (!firefoxOnly) chrome = await chromiumStart();
   if (!chromiumOnly) fox = await firefoxStart();

@@ -8,6 +8,7 @@ export type FeedPolicy = {
   enabled?: boolean; x?: XMode; reddit?: RedditMode; youtubeHome?: boolean;
   instagram?: InstagramRules; navigation?: NavigationLock;
   facebookReels?: Exclude<FacebookReelsMode, 'off'>;
+  linkedinNews?: boolean;
 };
 
 const marker = 'data-focus-feed-hidden';

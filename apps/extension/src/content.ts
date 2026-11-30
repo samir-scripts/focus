@@ -3,6 +3,7 @@ import { startXFilter, type XMode } from './sites/x';
 import { startRedditFilter, type RedditMode } from './sites/reddit';
 import { startInstagramFilter, trackInstagramDiscovery, type InstagramRules } from './sites/instagram';
 import { startFacebookReels, trackFacebookDiscovery } from './sites/facebook';
+import { linkedInNewsOrigin, startLinkedInNews } from './sites/linkedin';
 import { findInstagramViewer, findYouTubeViewer, findTikTokViewer, instagramEntry, youtubeEntry, tiktokEntry, shortVideoSite,
   startNavigationLock, trackViewerEntry, type NavigationLock } from './sites/short-video-navigation';
 import type { FeedPolicy } from './sites/feed';
@@ -25,6 +26,7 @@ if (!scope.__focusRules) {
   const facebook = location.origin === 'https://www.facebook.com' ? trackFacebookDiscovery(document) : undefined;
   let facebookMode: FeedPolicy['facebookReels'];
   let stopFacebook: (() => void) | undefined;
+  let stopLinkedIn: (() => void) | undefined;
   const videoSite = location.protocol === 'https:' && shortVideoSite(location.hostname);
   const viewerAdapter = videoSite === 'instagram' ? { ...instagramEntry, find: findInstagramViewer }
     : videoSite === 'youtube' ? { ...youtubeEntry, find: findYouTubeViewer }
@@ -67,6 +69,8 @@ if (!scope.__focusRules) {
       facebookMode = policy?.facebookReels;
       stopFacebook = facebookMode ? startFacebookReels(document, facebookMode, facebook) : undefined;
     }
+    if (policy?.linkedinNews && location.origin === linkedInNewsOrigin && !stopLinkedIn) stopLinkedIn = startLinkedInNews(document);
+    if (!policy?.linkedinNews && stopLinkedIn) { stopLinkedIn(); stopLinkedIn = undefined; }
     if (navigation !== policy?.navigation) {
       stopNavigation?.();
       navigation = policy?.navigation;
