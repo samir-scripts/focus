@@ -153,6 +153,30 @@ it('projects Facebook Reels only to the exact granted canonical origin and withd
   await vi.waitFor(() => expect(state(canonical)).not.toHaveProperty('facebookReels'));
 });
 
+it('withdraws LinkedIn News on grant removal without projecting it to an alias or frame', async () => {
+  const grants = ['https://www.linkedin.com/*', 'https://linkedin.com/*', 'http://www.linkedin.com/*'];
+  const saved = { ...snapshot(1, false), sites: [{
+    id: 'linkedin', label: 'LinkedIn', hosts: ['linkedin.com', 'www.linkedin.com'],
+    entry: { mode: 'allow' }, grayscale: false, rules: { 'linkedin.hide-news': true },
+  }] };
+  const bridge = await start({ profile: credential, policy: saved }, grants);
+  await bridge.waitFor('hello');
+  const state = (url: string, frameId = 0) => {
+    let result: unknown;
+    bridge.messages.emit({ type: 'focus-content-state' }, { url, frameId, tab: {} }, (value) => { result = value; });
+    return result;
+  };
+  const canonical = 'https://www.linkedin.com/feed/foryou/';
+  expect(state(canonical)).toMatchObject({ linkedinNews: true });
+  expect(state(canonical, 1)).not.toHaveProperty('linkedinNews');
+  for (const url of ['https://linkedin.com/', 'http://www.linkedin.com/', 'https://www.linkedin.com:8443/']) {
+    expect(state(url)).not.toHaveProperty('linkedinNews');
+  }
+  grants.shift();
+  bridge.removed.emit();
+  await vi.waitFor(() => expect(state(canonical)).not.toHaveProperty('linkedinNews'));
+});
+
 it('stops projecting Instagram rules after exact access is removed', async () => {
   const grants = ['https://www.instagram.com/*'];
   const saved = { ...snapshot(1, false), sites: [{

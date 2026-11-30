@@ -372,3 +372,31 @@ fn facebook_reels_default_off_and_revisioned_modes_require_v8() {
     assert!(rules_at(&db, 7).is_empty());
     assert!(!db.state().unwrap().profiles[0].update_required);
 }
+
+#[test]
+fn linkedin_news_is_default_off_and_requires_v9_only_while_enabled() {
+    use focus_core::model::{Browser, ContentRules};
+    let temp = tempfile::tempdir().unwrap();
+    let mut db = Db::open(&temp.path().join("focus.sqlite3")).unwrap();
+    let id = "9dde51fb-a37a-4e76-9d7f-4cdfb02ddb90";
+    let token = "a".repeat(64);
+    db.begin_pair(id, Browser::Chrome, "Local", &token).unwrap();
+    db.decide_pair(&db.state().unwrap().pending[0].id, true, None).unwrap();
+    db.hello(id, false, &token, "older", 8).unwrap();
+    db.applied(id, "older", 0, &[]).unwrap();
+    let rules_at = |db: &Db, version| db.snapshot(None, version).unwrap().1.unwrap().0
+        .into_iter().find(|site| site.id == "linkedin").unwrap().rules;
+    assert!(rules_at(&db, 8).is_empty());
+    assert_eq!(rules_at(&db, 9)["linkedin.hide-news"], false);
+    db.set_content_rules(0, ContentRules::Linkedin { hide_news: true }).unwrap();
+    assert_eq!(db.set_content_rules(0, ContentRules::Linkedin { hide_news: false }), Err(Error::Stale));
+    assert!(matches!(db.snapshot(None, 8), Err(Error::VersionMismatch)));
+    assert_eq!(db.applied(id, "older", 1, &[]), Err(Error::VersionMismatch));
+    let older = db.state().unwrap().profiles.remove(0);
+    assert!(older.update_required);
+    assert_eq!(older.ack_revision, Some(0));
+    assert_eq!(rules_at(&db, 9)["linkedin.hide-news"], true);
+    db.set_content_rules(1, ContentRules::Linkedin { hide_news: false }).unwrap();
+    assert!(rules_at(&db, 8).is_empty());
+    assert!(!db.state().unwrap().profiles[0].update_required);
+}

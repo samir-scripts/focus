@@ -23,20 +23,48 @@ export async function runSelectiveFeed({ engines, profiles, admin, state, setupA
     });
   }
   for (const [name, browser] of engines) {
-    await check(`${name}: grant the six canonical destinations through the extension`, async () => {
-      for (const label of ['YouTube', 'X / Twitter', 'Reddit', 'Instagram', 'TikTok', 'Facebook']) await setupAction(browser, 'select', label);
+    await check(`${name}: grant the canonical destinations through the extension`, async () => {
+      for (const label of ['YouTube', 'X / Twitter', 'Reddit', 'Instagram', 'TikTok', 'Facebook', 'LinkedIn']) await setupAction(browser, 'select', label);
       await grant(browser);
       const profile = profiles.get(name);
       await eventually('canonical grants acknowledged', async () => {
         const current = await state();
         const p = current.profiles.find(p => p.id === profile);
-        return p?.protocol === 8 && p.ackRevision === current.revision &&
+        return p?.protocol === 9 && p.ackRevision === current.revision &&
           ['https://x.com/*', 'https://www.reddit.com/*', 'https://www.youtube.com/*', 'https://www.instagram.com/*',
-            'https://www.tiktok.com/*', 'https://www.facebook.com/*']
+            'https://www.tiktok.com/*', 'https://www.facebook.com/*', 'https://www.linkedin.com/*']
             .every(origin => p.origins.includes(origin));
       });
     });
   }
+  await check('LinkedIn: hide and restore only News on Home, including replacement, Back and grant removal', async () => {
+    const host = 'www.linkedin.com';
+    const neighbors = { '#composer': true, '#connection': true, '#puzzles': true, '#ad': true, '#footer': true };
+    const news = (browser, shown) => show(browser, { '#news': shown, ...neighbors });
+    for (const [, browser] of engines) {
+      await navigate(browser, '/feed/foryou/', host);
+      await news(browser, true);
+    }
+    await edit({ site: 'linkedin', hideNews: true });
+    for (const [, browser] of engines) {
+      await news(browser, false);
+      await click(browser, '#mount');
+      await news(browser, false);
+      await click(browser, '#leave');
+      await news(browser, true);
+      await click(browser, '#back');
+      await news(browser, false);
+    }
+    await edit({ site: 'linkedin', hideNews: false });
+    for (const [, browser] of engines) await news(browser, true);
+    await edit({ site: 'linkedin', hideNews: true });
+    for (const [, browser] of engines) {
+      await news(browser, false);
+      await removeOrigin(browser, 'https://www.linkedin.com/*');
+      await news(browser, true);
+    }
+    await edit({ site: 'linkedin', hideNews: false });
+  });
   await check('Facebook: late shelf, discovery provenance, direct playback and exact-grant reversal', async () => {
     const host = 'www.facebook.com';
     const evaluate = async (browser, script, argument) => {
