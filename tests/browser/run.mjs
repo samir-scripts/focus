@@ -635,6 +635,7 @@ try {
     'www.reddit.com': join(root, 'tests/sites/fixtures/reddit.html'),
     'www.instagram.com': join(root, 'tests/sites/fixtures/instagram.html'),
     'www.tiktok.com': viewerFixture,
+    'www.facebook.com': join(root, 'tests/sites/fixtures/facebook.html'),
   } : {}, selective ? viewerFixture : undefined);
   if (!firefoxOnly) chrome = await chromiumStart();
   if (!chromiumOnly) fox = await firefoxStart();
@@ -652,7 +653,7 @@ try {
   const chromeId = profiles.get('chromium');
   const foxId = profiles.get('firefox');
   if (selective) {
-    results.fixture = 'X, Reddit, YouTube, Instagram and TikTok from private loopback HTTPS fixtures; no live sites';
+    results.fixture = 'X, Reddit, YouTube, Instagram, TikTok and Facebook from private loopback HTTPS fixtures; no live sites';
     await runSelectiveFeed({ engines, profiles, admin, state, setupAction, grant, check, eventually, navigate, visible, removeOrigin, By });
   } else if (entry) {
     for (const [name, browser] of engines) {

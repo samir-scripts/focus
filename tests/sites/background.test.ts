@@ -129,6 +129,30 @@ it('dispatches X Following only to a granted canonical, top-level document', asy
   expect(state('https://x.com/home', 1)).not.toHaveProperty('x');
 });
 
+it('projects Facebook Reels only to the exact granted canonical origin and withdraws on revoke', async () => {
+  const grants = ['https://www.facebook.com/*', 'https://facebook.com/*', 'http://www.facebook.com/*'];
+  const saved = { ...snapshot(1, false), sites: [{
+    id: 'facebook', label: 'Facebook', hosts: ['facebook.com', 'www.facebook.com'],
+    entry: { mode: 'allow' }, grayscale: false, rules: { 'facebook.hide-reels-discovery': true },
+  }] };
+  const bridge = await start({ profile: credential, policy: saved }, grants);
+  await bridge.waitFor('hello');
+  const state = (url: string, frameId = 0) => {
+    let result: unknown;
+    bridge.messages.emit({ type: 'focus-content-state' }, { url, frameId, tab: {} }, (value) => { result = value; });
+    return result;
+  };
+  const canonical = 'https://www.facebook.com/reel/123/';
+  expect(state(canonical)).toMatchObject({ facebookReels: 'hideDiscovery' });
+  expect(state(canonical, 1)).not.toHaveProperty('facebookReels');
+  for (const url of ['https://facebook.com/', 'http://www.facebook.com/', 'https://www.facebook.com:8443/']) {
+    expect(state(url)).not.toHaveProperty('facebookReels');
+  }
+  grants.shift();
+  bridge.removed.emit();
+  await vi.waitFor(() => expect(state(canonical)).not.toHaveProperty('facebookReels'));
+});
+
 it('stops projecting Instagram rules after exact access is removed', async () => {
   const grants = ['https://www.instagram.com/*'];
   const saved = { ...snapshot(1, false), sites: [{

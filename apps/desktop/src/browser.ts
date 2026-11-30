@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { hostOrigins } from '../../extension/src/permissions';
 import type { Accessibility, EntryPolicy, SitePolicy } from '../../extension/src/protocol';
+import type { FacebookReelsMode } from '../../extension/src/sites/facebook-policy';
 
 export const browsers = {
   chrome: 'Chrome', chromium: 'Chromium', brave: 'Brave', firefox: 'Firefox', zen: 'Zen',
@@ -12,6 +13,7 @@ export type ContentRules =
   | { site: 'reddit'; hideRecommendations: boolean; hideAllHome: boolean }
   | { site: 'youtube'; hideShorts: boolean; hideHomeRecommendations: boolean; navigationMode: NavigationMode }
   | { site: 'instagram'; hideSuggestedHome: boolean; hideReelsDiscovery: boolean; navigationMode: NavigationMode }
+  | { site: 'facebook'; reelsMode: FacebookReelsMode }
   | { site: 'tiktok'; navigationMode: NavigationMode };
 export type Pair = { id: string; label: string; browser: Browser };
 export type Profile = Pair & { online: boolean; protocol?: number | null; updateRequired?: boolean; ackRevision: number | null; origins: string[] };

@@ -23,19 +23,96 @@ export async function runSelectiveFeed({ engines, profiles, admin, state, setupA
     });
   }
   for (const [name, browser] of engines) {
-    await check(`${name}: grant the five canonical destinations through the extension`, async () => {
-      for (const label of ['YouTube', 'X / Twitter', 'Reddit', 'Instagram', 'TikTok']) await setupAction(browser, 'select', label);
+    await check(`${name}: grant the six canonical destinations through the extension`, async () => {
+      for (const label of ['YouTube', 'X / Twitter', 'Reddit', 'Instagram', 'TikTok', 'Facebook']) await setupAction(browser, 'select', label);
       await grant(browser);
       const profile = profiles.get(name);
       await eventually('canonical grants acknowledged', async () => {
         const current = await state();
         const p = current.profiles.find(p => p.id === profile);
-        return p?.protocol === 7 && p.ackRevision === current.revision &&
-          ['https://x.com/*', 'https://www.reddit.com/*', 'https://www.youtube.com/*', 'https://www.instagram.com/*', 'https://www.tiktok.com/*']
+        return p?.protocol === 8 && p.ackRevision === current.revision &&
+          ['https://x.com/*', 'https://www.reddit.com/*', 'https://www.youtube.com/*', 'https://www.instagram.com/*',
+            'https://www.tiktok.com/*', 'https://www.facebook.com/*']
             .every(origin => p.origins.includes(origin));
       });
     });
   }
+  await check('Facebook: late shelf, discovery provenance, direct playback and exact-grant reversal', async () => {
+    const host = 'www.facebook.com';
+    const evaluate = async (browser, script, argument) => {
+      if (browser.context) return browser.page.evaluate(script, argument);
+      await browser.driver.switchTo().window(browser.page);
+      return browser.driver.executeScript(script, argument);
+    };
+    const mode = reelsMode => edit({ site: 'facebook', reelsMode });
+    for (const [, browser] of engines) {
+      await navigate(browser, '/', host);
+      await click(browser, '#mount');
+      await show(browser, { '#shelf': true, '#shortcut': true });
+    }
+    await mode('hideHomeShelves');
+    for (const [, browser] of engines) {
+      await navigate(browser, '/', host);
+      await click(browser, '#mount');
+      await show(browser, { '#shelf': false, '#shortcut': true, '#friend': true, '#stories': true });
+    }
+    await mode('off');
+    for (const [, browser] of engines) {
+      await show(browser, { '#shelf': true, '#shortcut': true });
+      await click(browser, '#shortcut');
+      await eventually('discovery starts on the first canonical reel', () => evaluate(browser, () => location.pathname === '/reel/123/'));
+      await click(browser, '#advance');
+      await eventually('discovery advances to another canonical reel', () => evaluate(browser, () => location.pathname === '/reel/456/'));
+    }
+    await mode('hideDiscovery');
+    for (const [, browser] of engines) {
+      await eventually('enabling Hide discovery hides an already advanced discovery viewer', async () =>
+        await evaluate(browser, () => location.pathname === '/reel/456/') &&
+        !await visible(browser, '#viewer') && await visible(browser, '#close') &&
+        await visible(browser, '.focus-facebook-reels-notice a[href="https://www.facebook.com/"]'));
+      await click(browser, '.focus-facebook-reels-notice a');
+      await show(browser, { '#shared': true, '#shortcut': false });
+      await click(browser, '#late-nav');
+      await show(browser, { '#late-shortcut': false, '#similar-shortcut': true });
+      await navigate(browser, '/reel/123/', host);
+      await show(browser, { '#viewer': true, '#player': true, '#comments': true, '#close': true });
+      await click(browser, '#play');
+      await eventually('direct playback advances', () => evaluate(browser, () => {
+        const video = document.querySelector('#player');
+        return !video.paused && !video.muted && video.currentTime > .15;
+      }));
+      assert.deepEqual(await evaluate(browser, () => {
+        const click = selector => document.querySelector(selector).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        const comments = document.querySelector('#comments');
+        const wheel = deltaY => comments.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY }));
+        comments.scrollTop = 15;
+        const inside = wheel(5);
+        comments.scrollTop = comments.scrollHeight;
+        return [click('#advance'), click('#carousel'), inside, wheel(5)];
+      }), [false, true, true, false]);
+    }
+    await mode('blockAllReels');
+    for (const [, browser] of engines) {
+      await show(browser, { '#player': false, '#comments': true, '#close': true });
+      assert(await evaluate(browser, () => {
+        const video = document.querySelector('#player');
+        return video.paused && video.muted && !document.querySelector('#unrelated').muted &&
+          document.querySelector('.focus-facebook-reels-notice')?.textContent.includes('Block all Reels');
+      }));
+    }
+    const chromium = engines.find(([name]) => name === 'chromium')[1];
+    await removeOrigin(chromium, `https://${host}/*`);
+    await show(chromium, { '#player': true });
+    await mode('off');
+    for (const [, browser] of engines) {
+      await show(browser, { '#player': true });
+      await navigate(browser, '/', host);
+      await click(browser, '#mount');
+      await show(browser, { '#shelf': true, '#shortcut': true });
+      await click(browser, '#late-nav');
+      await show(browser, { '#late-shortcut': true, '#similar-shortcut': true });
+    }
+  });
   async function probe(browser, action) {
     const script = (action) => {
       const scroller = document.querySelector('#videos, #shorts-container, #column-list-container');

@@ -1,1 +1,14 @@
 [data-focus-feed-hidden] { display: none !important; }
+[data-focus-facebook-reels="discovery"],
+[data-focus-facebook-reels="blocked"] div[data-index][data-video-id][data-video-length] video {
+  visibility: hidden !important;
+}
+[role="main"]:has(> [data-focus-facebook-reels="discovery"]) > [role="button"]:is([aria-label="Next Card"], [aria-label="Previous Card"]) {
+  visibility: hidden !important;
+}
+.focus-facebook-reels-notice {
+  background: Canvas;
+  color: CanvasText;
+  border: 1px solid GrayText;
+  padding: .5rem .75rem;
+}

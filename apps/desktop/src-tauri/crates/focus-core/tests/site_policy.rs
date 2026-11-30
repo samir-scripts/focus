@@ -336,3 +336,39 @@ fn instagram_choices_require_v6_until_both_are_disabled() {
     db.hello(id, false, &token, "v6", 6).unwrap();
     db.applied(id, "v6", 4, &[]).unwrap();
 }
+
+#[test]
+fn facebook_reels_default_off_and_revisioned_modes_require_v8() {
+    use focus_core::model::{Browser, ContentRules};
+    use serde_json::json;
+    let temp = tempfile::tempdir().unwrap();
+    let mut db = Db::open(&temp.path().join("focus.sqlite3")).unwrap();
+    let id = "9dde51fb-a37a-4e76-9d7f-4cdfb02ddb90";
+    let token = "a".repeat(64);
+    db.begin_pair(id, Browser::Chrome, "Local", &token).unwrap();
+    db.decide_pair(&db.state().unwrap().pending[0].id, true, None).unwrap();
+    db.hello(id, false, &token, "older", 7).unwrap();
+    db.applied(id, "older", 0, &[]).unwrap();
+    let rules_at = |db: &Db, version| db.snapshot(None, version).unwrap().1.unwrap().0
+        .into_iter().find(|site| site.id == "facebook").unwrap().rules;
+    let edit = |mode| serde_json::from_value::<ContentRules>(json!({"site":"facebook","reelsMode":mode})).unwrap();
+    assert!(rules_at(&db, 7).is_empty());
+    assert_eq!(rules_at(&db, 8).len(), 3);
+    assert!(rules_at(&db, 8).values().all(|enabled| !enabled));
+    for (i, (mode, key)) in [("hideHomeShelves", "hide-reels-home-shelves"), ("hideDiscovery", "hide-reels-discovery"),
+        ("blockAllReels", "block-all-reels")].into_iter().enumerate() {
+        db.set_content_rules(i as u64, edit(mode)).unwrap();
+        assert_eq!(db.set_content_rules(i as u64, edit("off")), Err(Error::Stale));
+        assert!(matches!(db.snapshot(None, 7), Err(Error::VersionMismatch)));
+        assert_eq!(db.applied(id, "older", i as u64 + 1, &[]), Err(Error::VersionMismatch));
+        let older = db.state().unwrap().profiles.remove(0);
+        assert!(older.update_required);
+        assert_eq!(older.ack_revision, Some(0));
+        let flags = rules_at(&db, 8);
+        assert!(flags[&format!("facebook.{key}")]);
+        assert_eq!(flags.values().filter(|enabled| **enabled).count(), 1);
+    }
+    db.set_content_rules(3, edit("off")).unwrap();
+    assert!(rules_at(&db, 7).is_empty());
+    assert!(!db.state().unwrap().profiles[0].update_required);
+}
