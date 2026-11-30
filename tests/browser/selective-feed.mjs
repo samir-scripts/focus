@@ -37,37 +37,46 @@ export async function runSelectiveFeed({ engines, profiles, admin, state, setupA
       });
     });
   }
-  await check('Google Search: hide only the qualified overview and restore on Back, disable and grant removal', async () => {
+  await check('Google Search: both layouts preserve neighbors and restore on Back, disable and exact grant removal', async () => {
     const host = 'www.google.com';
-    const route = '/search?q=example';
+    const layouts = [
+      { name: 'signed-in', route: '/search?q=example', content: '#B2Jtyd' },
+      { name: 'signed-out', route: '/search?q=signed-out', content: '#m-x-content' },
+    ];
     const neighbors = { 'input[name=q]': true, '#rso a': true, '#center_col section': true, '#rhs': true, 'a[href$="udm=50"]': true };
-    const overview = (browser, shown) => show(browser, { '#Odp5De': shown, ...neighbors });
+    const overview = (browser, { content }, shown) => show(browser, { '#Odp5De': shown, [content]: shown, ...neighbors });
     const toggle = hideAiOverviews => edit({ site: 'google-search', hideAiOverviews });
-    for (const [name, browser] of engines) {
-      await navigate(browser, route, host);
-      await overview(browser, true);
-      await captureSearch(browser, name, 'off');
+    for (const layout of layouts) {
+      for (const [name, browser] of engines) {
+        await navigate(browser, layout.route, host);
+        await overview(browser, layout, true);
+        await captureSearch(browser, name, `${layout.name}-off`);
+      }
+      await toggle(true);
+      for (const [name, browser] of engines) {
+        await overview(browser, layout, false);
+        await captureSearch(browser, name, `${layout.name}-on`);
+        await click(browser, 'a[href$="udm=50"]');
+        await overview(browser, layout, true);
+        if (browser.context) await browser.page.goBack();
+        else await browser.driver.navigate().back();
+        await overview(browser, layout, false);
+      }
+      await toggle(false);
+      for (const [name, browser] of engines) {
+        await overview(browser, layout, true);
+        await captureSearch(browser, name, `${layout.name}-restored`);
+      }
     }
     await toggle(true);
     for (const [name, browser] of engines) {
-      await overview(browser, false);
-      await captureSearch(browser, name, 'on');
-      await click(browser, 'a[href$="udm=50"]');
-      await overview(browser, true);
-      if (browser.context) await browser.page.goBack();
-      else await browser.driver.navigate().back();
-      await overview(browser, false);
-    }
-    await toggle(false);
-    for (const [name, browser] of engines) {
-      await overview(browser, true);
-      await captureSearch(browser, name, 'restored');
-    }
-    await toggle(true);
-    for (const [, browser] of engines) {
-      await overview(browser, false);
+      const [current, other] = name === 'chromium' ? layouts : [...layouts].reverse();
+      await navigate(browser, current.route, host);
+      await overview(browser, current, false);
       await removeOrigin(browser, 'https://www.google.com/*');
-      await overview(browser, true);
+      await overview(browser, current, true);
+      await navigate(browser, other.route, host);
+      await overview(browser, other, true);
     }
     await toggle(false);
   });
