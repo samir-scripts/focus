@@ -177,6 +177,31 @@ it('withdraws LinkedIn News on grant removal without projecting it to an alias o
   await vi.waitFor(() => expect(state(canonical)).not.toHaveProperty('linkedinNews'));
 });
 
+it('projects Search hiding only to the exact granted origin independently of grayscale', async () => {
+  const grants = ['https://www.google.com/*', 'https://google.com/*', 'http://www.google.com/*'];
+  const saved = { ...snapshot(1, false), sites: [{
+    id: 'google-search', label: 'Google Search', hosts: ['google.com', 'www.google.com'],
+    entry: { mode: 'allow' }, grayscale: true, rules: { 'google-search.hide-ai-overviews': true },
+  }] };
+  const bridge = await start({ profile: credential, policy: saved }, grants);
+  await bridge.waitFor('hello');
+  const state = (url: string, frameId = 0) => {
+    let result: unknown;
+    bridge.messages.emit({ type: 'focus-content-state' }, { url, frameId, tab: {} }, value => { result = value; });
+    return result;
+  };
+  const canonical = 'https://www.google.com/search?q=example';
+  expect(state(canonical)).toMatchObject({ googleSearchOverview: true, grayscale: true });
+  expect(state('https://google.com/search?q=example')).toMatchObject({ grayscale: true });
+  for (const url of ['https://google.com/', 'http://www.google.com/', 'https://www.google.com:8443/']) {
+    expect(state(url)).not.toHaveProperty('googleSearchOverview');
+  }
+  expect(state(canonical, 1)).not.toHaveProperty('googleSearchOverview');
+  grants.shift();
+  bridge.removed.emit();
+  await vi.waitFor(() => expect(state(canonical)).not.toHaveProperty('googleSearchOverview'));
+});
+
 it('stops projecting Instagram rules after exact access is removed', async () => {
   const grants = ['https://www.instagram.com/*'];
   const saved = { ...snapshot(1, false), sites: [{

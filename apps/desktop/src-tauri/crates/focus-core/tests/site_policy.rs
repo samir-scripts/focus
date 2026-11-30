@@ -400,3 +400,31 @@ fn linkedin_news_is_default_off_and_requires_v9_only_while_enabled() {
     assert!(rules_at(&db, 8).is_empty());
     assert!(!db.state().unwrap().profiles[0].update_required);
 }
+
+#[test]
+fn google_overviews_are_default_off_and_only_enabled_policy_requires_v10() {
+    use focus_core::model::{Browser, ContentRules};
+    let temp = tempfile::tempdir().unwrap();
+    let mut db = Db::open(&temp.path().join("focus.sqlite3")).unwrap();
+    let id = "9dde51fb-a37a-4e76-9d7f-4cdfb02ddb90";
+    let token = "a".repeat(64);
+    db.begin_pair(id, Browser::Chrome, "Local", &token).unwrap();
+    db.decide_pair(&db.state().unwrap().pending[0].id, true, None).unwrap();
+    db.hello(id, false, &token, "older", 9).unwrap();
+    db.applied(id, "older", 0, &[]).unwrap();
+    let search_at = |db: &Db, version| db.snapshot(None, version).unwrap().1.unwrap().0
+        .into_iter().find(|site| site.id == "google-search").unwrap();
+    let rule = "google-search.hide-ai-overviews";
+    assert!(!search_at(&db, 9).rules.contains_key(rule));
+    assert!(!search_at(&db, 10).rules[rule]);
+    let enable: ContentRules = serde_json::from_str(r#"{"site":"google-search","hideAiOverviews":true}"#).unwrap();
+    db.set_content_rules(0, enable).unwrap();
+    assert_eq!(db.set_content_rules(0, ContentRules::GoogleSearch { hide_ai_overviews: false }), Err(Error::Stale));
+    assert!(matches!(db.snapshot(None, 9), Err(Error::VersionMismatch)));
+    assert_eq!(db.applied(id, "older", 1, &[]), Err(Error::VersionMismatch));
+    assert!(db.state().unwrap().profiles[0].update_required);
+    assert!(search_at(&db, 10).rules[rule]);
+    db.set_content_rules(1, ContentRules::GoogleSearch { hide_ai_overviews: false }).unwrap();
+    assert!(!search_at(&db, 9).rules.contains_key(rule));
+    assert!(!db.state().unwrap().profiles[0].update_required);
+}

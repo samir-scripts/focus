@@ -48,6 +48,8 @@ pub enum ContentRules {
     Tiktok { navigation_mode: NavigationMode },
     Facebook { reels_mode: FacebookReelsMode },
     Linkedin { hide_news: bool },
+    #[serde(rename = "google-search")]
+    GoogleSearch { hide_ai_overviews: bool },
 }
 
 pub static SITES: LazyLock<Vec<Site<'static>>> = LazyLock::new(|| {
