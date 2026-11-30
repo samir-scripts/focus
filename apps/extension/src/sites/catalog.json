@@ -7,5 +7,5 @@
   {"id":"tiktok","label":"TikTok","hosts":["tiktok.com","www.tiktok.com"],"rules":[{"id":"tiktok.lock-opened-videos","label":"Opened videos","since":7},{"id":"tiktok.lock-all-short-video-viewers","label":"All short-video viewers","since":7}]},
   {"id":"linkedin","label":"LinkedIn","hosts":["linkedin.com","www.linkedin.com"],"rules":[{"id":"linkedin.hide-news","label":"Hide LinkedIn News","since":9}]},
   {"id":"whatsapp","label":"WhatsApp Web","hosts":["web.whatsapp.com"],"rules":[]},
-  {"id":"google-search","label":"Google Search","hosts":["google.com","www.google.com"],"rules":[]}
+  {"id":"google-search","label":"Google Search","hosts":["google.com","www.google.com"],"rules":[{"id":"google-search.hide-ai-overviews","label":"Hide AI Overviews","since":10}]}
 ]

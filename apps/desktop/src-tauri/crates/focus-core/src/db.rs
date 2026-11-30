@@ -204,7 +204,15 @@ impl Db {
             }
             tx.commit()?;
         }
-        if version(&db)? != 13 { return Err(Error::Database); }
+        if version(&db)? == 13 {
+            let tx = db.transaction_with_behavior(Immediate)?;
+            if version(&tx)? == 13 {
+                tx.execute_batch(include_str!("../migrations/014.sql"))?;
+                tx.pragma_update(None, "user_version", 14)?;
+            }
+            tx.commit()?;
+        }
+        if version(&db)? != 14 { return Err(Error::Database); }
         Ok(Self(db, false))
     }
 
@@ -437,6 +445,7 @@ impl Db {
         if version < 7 && requires_v7(&tx)? { return Err(Error::VersionMismatch); }
         if version < 8 && requires_v8(&tx)? { return Err(Error::VersionMismatch); }
         if version < 9 && requires_v9(&tx)? { return Err(Error::VersionMismatch); }
+        if version < 10 && requires_v10(&tx)? { return Err(Error::VersionMismatch); }
         let revision = policy(&tx)?.0;
         let snapshot = if after == Some(revision) { None } else {
             Some((site_policies(&tx, version)?, accessibility(&tx)?))
@@ -594,6 +603,7 @@ impl Db {
         if protocol < 7 && requires_v7(&tx)? { return Err(Error::VersionMismatch); }
         if protocol < 8 && requires_v8(&tx)? { return Err(Error::VersionMismatch); }
         if protocol < 9 && requires_v9(&tx)? { return Err(Error::VersionMismatch); }
+        if protocol < 10 && requires_v10(&tx)? { return Err(Error::VersionMismatch); }
         if !self.1 && has_entry_policy(&tx)? { return Err(Error::VersionMismatch); }
         if policy(&tx)?.0 != revision { return Err(Error::Stale); }
         let mut check = tx.prepare("SELECT EXISTS(SELECT 1 FROM site_origin WHERE hostname=?1)")?;
@@ -639,6 +649,7 @@ impl Db {
             Tiktok { navigation_mode } => ("tiktok", None, Some(navigation_mode)),
             Facebook { .. } => ("facebook", None, None),
             Linkedin { .. } => ("linkedin", None, None),
+            GoogleSearch { .. } => ("google-search", None, None),
         };
         let tx = self.0.transaction_with_behavior(Immediate)?;
         if policy(&tx)?.0 != expected_revision { return Err(Error::Stale); }
@@ -649,6 +660,9 @@ impl Db {
         }
         if let Linkedin { hide_news } = rules {
             changed += tx.execute("UPDATE site_rule SET enabled=?1 WHERE rule_id='linkedin.hide-news' AND enabled<>?1", [hide_news])?;
+        }
+        if let GoogleSearch { hide_ai_overviews } = rules {
+            changed += tx.execute("UPDATE site_rule SET enabled=?1 WHERE rule_id='google-search.hide-ai-overviews' AND enabled<>?1", [hide_ai_overviews])?;
         }
         if let Some(mode) = navigation_mode {
             for (suffix, enabled) in [
@@ -699,6 +713,7 @@ impl Db {
             let v7_required = requires_v7(&tx)?;
             let v8_required = requires_v8(&tx)?;
             let v9_required = requires_v9(&tx)?;
+            let v10_required = requires_v10(&tx)?;
             let block = has_block_policy(&tx)?;
             let entry_unsupported = !self.1 && has_entry_policy(&tx)?;
             let mut q = tx.prepare("SELECT p.id,p.label,p.browser,r.session_id IS NOT NULL,r.ack_revision,r.origins,r.protocol
@@ -712,7 +727,8 @@ impl Db {
                     protocol: r.get(6)?,
                     update_required: r.get::<_, Option<u16>>(6)?.is_some_and(|v| entry_unsupported || (v == 1 && update_required)
                         || (v < 3 && v3_required) || (v < 4 && block && !gecko) || (v < 5 && v5_required)
-                        || (v < 6 && v6_required) || (v < 7 && v7_required) || (v < 8 && v8_required) || (v < 9 && v9_required)),
+                        || (v < 6 && v6_required) || (v < 7 && v7_required) || (v < 8 && v8_required) || (v < 9 && v9_required)
+                        || (v < 10 && v10_required)),
                     origins: r.get::<_, Option<String>>(5)?.map(|value| serde_json::from_str(&value)).transpose()
                         .map_err(|err| rusqlite::Error::FromSqlConversionFailure(5, rusqlite::types::Type::Text, Box::new(err)))?.unwrap_or_default(),
                 })
@@ -837,6 +853,10 @@ fn requires_v8(conn: &Connection) -> Result<bool> {
 
 fn requires_v9(conn: &Connection) -> Result<bool> {
     Ok(conn.query_row("SELECT EXISTS(SELECT 1 FROM site_rule WHERE enabled AND rule_id='linkedin.hide-news')", [], |r| r.get(0))?)
+}
+
+fn requires_v10(conn: &Connection) -> Result<bool> {
+    Ok(conn.query_row("SELECT EXISTS(SELECT 1 FROM site_rule WHERE enabled AND rule_id='google-search.hide-ai-overviews')", [], |r| r.get(0))?)
 }
 
 fn requires_update(conn: &Connection) -> Result<bool> {

@@ -29,6 +29,9 @@ fn v1_upgrade_preserves_rule_and_pairing_without_granting_hosts() {
         INSERT INTO site_origin VALUES ('youtube','www.youtube.com');
         INSERT INTO site_policy VALUES ('youtube',7,0,0);
         INSERT INTO site_rule VALUES ('youtube','youtube.hide-shorts',1);
+        INSERT INTO site VALUES ('google-search','Google Search');
+        INSERT INTO site_origin VALUES ('google-search','google.com'), ('google-search','www.google.com');
+        INSERT INTO site_policy VALUES ('google-search',0,0,0);
         UPDATE meta SET revision=7;
         PRAGMA user_version=1;
     ").unwrap();
@@ -43,10 +46,12 @@ fn v1_upgrade_preserves_rule_and_pairing_without_granting_hosts() {
     assert!(!original.sites[0].grayscale);
     let schema = Connection::open(&path).unwrap();
     let version: u32 = schema.pragma_query_value(None, "user_version", |row| row.get(0)).unwrap();
-    assert_eq!(version, 13);
+    assert_eq!(version, 14);
     assert!(db.schedules().unwrap().is_empty());
     assert_eq!(original.sites[0].rules.get("youtube.hide-home-recommendations"), Some(&false));
     assert_eq!(original.sites[0].rules.get("youtube.lock-opened-videos"), Some(&false));
+    let search = original.sites.iter().find(|site| site.id == "google-search").unwrap();
+    assert_eq!(search.rules.get("google-search.hide-ai-overviews"), Some(&false));
     let saved: (String, bool) = schema.query_row("SELECT entry, grayscale FROM site_policy WHERE site_id='youtube'", [], |row| {
         Ok((row.get(0)?, row.get(1)?))
     }).unwrap();

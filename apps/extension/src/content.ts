@@ -4,6 +4,7 @@ import { startRedditFilter, type RedditMode } from './sites/reddit';
 import { startInstagramFilter, trackInstagramDiscovery, type InstagramRules } from './sites/instagram';
 import { startFacebookReels, trackFacebookDiscovery } from './sites/facebook';
 import { linkedInNewsOrigin, startLinkedInNews } from './sites/linkedin';
+import { googleSearchOrigin, startGoogleSearch } from './sites/google-search';
 import { findInstagramViewer, findYouTubeViewer, findTikTokViewer, instagramEntry, youtubeEntry, tiktokEntry, shortVideoSite,
   startNavigationLock, trackViewerEntry, type NavigationLock } from './sites/short-video-navigation';
 import type { FeedPolicy } from './sites/feed';
@@ -27,6 +28,7 @@ if (!scope.__focusRules) {
   let facebookMode: FeedPolicy['facebookReels'];
   let stopFacebook: (() => void) | undefined;
   let stopLinkedIn: (() => void) | undefined;
+  let stopGoogleSearch: (() => void) | undefined;
   const videoSite = location.protocol === 'https:' && shortVideoSite(location.hostname);
   const viewerAdapter = videoSite === 'instagram' ? { ...instagramEntry, find: findInstagramViewer }
     : videoSite === 'youtube' ? { ...youtubeEntry, find: findYouTubeViewer }
@@ -71,6 +73,8 @@ if (!scope.__focusRules) {
     }
     if (policy?.linkedinNews && location.origin === linkedInNewsOrigin && !stopLinkedIn) stopLinkedIn = startLinkedInNews(document);
     if (!policy?.linkedinNews && stopLinkedIn) { stopLinkedIn(); stopLinkedIn = undefined; }
+    if (policy?.googleSearchOverview && location.origin === googleSearchOrigin && !stopGoogleSearch) stopGoogleSearch = startGoogleSearch(document);
+    if (!policy?.googleSearchOverview && stopGoogleSearch) { stopGoogleSearch(); stopGoogleSearch = undefined; }
     if (navigation !== policy?.navigation) {
       stopNavigation?.();
       navigation = policy?.navigation;
