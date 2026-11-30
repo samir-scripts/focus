@@ -13,6 +13,7 @@
   import FeedPreview from './FeedPreview.svelte';
   import InstagramFeedPreview from './InstagramFeedPreview.svelte';
   import FacebookFeedPreview from './FacebookFeedPreview.svelte';
+  import LinkedInFeedPreview from './LinkedInFeedPreview.svelte';
   import FeedRuleChoices from './FeedRuleChoices.svelte';
   import OpenPairedBrowser from './OpenPairedBrowser.svelte';
   import { normalizeHost } from '../../extension/src/protocol';
@@ -185,6 +186,7 @@
       case 'instagram': return { site: 'instagram', hideSuggestedHome: rules?.['instagram.hide-suggested-home'] === true,
         hideReelsDiscovery: rules?.['instagram.hide-reels-discovery'] === true, navigationMode };
       case 'facebook': return { site: 'facebook', reelsMode: facebookReelsMode(rules) };
+      case 'linkedin': return currentPolicy && { site: 'linkedin', hideNews: rules?.['linkedin.hide-news'] === true };
       case 'tiktok': return { site: 'tiktok', navigationMode };
     }
   });
@@ -919,11 +921,13 @@
                 <InstagramFeedPreview rules={feedRules} grayscale={currentPolicy?.grayscale === true} />
               {:else if feedRules.site === 'facebook'}
                 <FacebookFeedPreview reelsMode={facebookReelsMode(currentPolicy?.rules)} grayscale={currentPolicy?.grayscale === true} />
+              {:else if feedRules.site === 'linkedin'}
+                <LinkedInFeedPreview hideNews={feedRules.hideNews} grayscale={currentPolicy?.grayscale === true} />
               {:else}
                 <FeedPreview rules={feedRules} pulse={feedPulse} grayscale={currentPolicy?.grayscale === true} />
               {/if}
             {/if}
-            {#if browserState && browserBridge && feedRules && feedRules.site !== 'tiktok'}
+            {#if browserState && browserBridge && feedRules && feedRules.site !== 'tiktok' && feedRules.site !== 'linkedin'}
               {#key site.id}
                 <OpenPairedBrowser bridge={browserBridge} state={browserState} siteId={site.id} saving={editingRule} />
               {/key}

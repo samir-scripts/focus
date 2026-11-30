@@ -358,6 +358,38 @@ describe('desktop shell', () => {
     expect(await within(after).findByText('Reels discovery feed hidden.')).toBeTruthy();
   });
 
+  it('only offers LinkedIn News and restores its preview when a revision-checked edit is rejected', async () => {
+    const pending = Promise.withResolvers<void>();
+    const save = vi.fn(() => pending.promise);
+    render(App, { browserBridge: {
+      ...nativeBrowserBridge,
+      state: async () => ({ revision: 2, hideShorts: false, accessibility: { holdSeconds: 15, twoStepConfirmation: false },
+        pending: [], profiles: [], open: null, sites: [{
+          id: 'linkedin', label: 'LinkedIn', hosts: ['linkedin.com', 'www.linkedin.com'], grayscale: false,
+          entry: { mode: 'allow' }, rules: { 'linkedin.hide-news': false },
+        }] }),
+      setContentRules: save,
+    } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Sites' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'LinkedIn' }));
+    const rule = await screen.findByRole<HTMLInputElement>('checkbox', { name: 'Hide LinkedIn News' });
+    const feed = within(screen.getByRole('region', { name: 'LinkedIn Home sample' }));
+    expect(rule.checked).toBe(false);
+    expect(screen.queryByRole('checkbox', { name: /suggested/i })).toBeNull();
+    expect(feed.getByText('LinkedIn News')).toBeTruthy();
+    await fireEvent.click(rule);
+    expect(save).toHaveBeenCalledWith(2, { site: 'linkedin', hideNews: true });
+    expect(feed.queryByText('LinkedIn News')).toBeNull();
+    expect(feed.getByText('Fieldwork Studio')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Before' }));
+    expect(feed.getByText('LinkedIn News')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'With rules' }));
+    pending.reject('stale_revision');
+    await screen.findByText('Rules changed. Review the current setting and try again.');
+    await waitFor(() => expect(rule.checked).toBe(false));
+    expect(feed.getByText('LinkedIn News')).toBeTruthy();
+  });
+
   it('shows the missing schemes and aliases instead of claiming partial grants are applied', async () => {
     render(App, { browserBridge: {
       state: async () => ({

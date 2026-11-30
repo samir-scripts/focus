@@ -5,7 +5,7 @@
   {"id":"x","label":"X / Twitter","hosts":["x.com","www.x.com","twitter.com","www.twitter.com"],"home":"https://x.com/home","rules":[{"id":"x.hide-for-you","label":"Hide For you","since":5},{"id":"x.open-following","label":"Open Following instead","since":5}]},
   {"id":"facebook","label":"Facebook","hosts":["facebook.com","www.facebook.com"],"rules":[{"id":"facebook.hide-reels-home-shelves","label":"Hide Home shelves","since":8},{"id":"facebook.hide-reels-discovery","label":"Hide discovery","since":8},{"id":"facebook.block-all-reels","label":"Block all Reels","since":8}]},
   {"id":"tiktok","label":"TikTok","hosts":["tiktok.com","www.tiktok.com"],"rules":[{"id":"tiktok.lock-opened-videos","label":"Opened videos","since":7},{"id":"tiktok.lock-all-short-video-viewers","label":"All short-video viewers","since":7}]},
-  {"id":"linkedin","label":"LinkedIn","hosts":["linkedin.com","www.linkedin.com"],"rules":[]},
+  {"id":"linkedin","label":"LinkedIn","hosts":["linkedin.com","www.linkedin.com"],"rules":[{"id":"linkedin.hide-news","label":"Hide LinkedIn News","since":9}]},
   {"id":"whatsapp","label":"WhatsApp Web","hosts":["web.whatsapp.com"],"rules":[]},
   {"id":"google-search","label":"Google Search","hosts":["google.com","www.google.com"],"rules":[]}
 ]
