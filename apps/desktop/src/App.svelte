@@ -14,6 +14,7 @@
   import InstagramFeedPreview from './InstagramFeedPreview.svelte';
   import FacebookFeedPreview from './FacebookFeedPreview.svelte';
   import LinkedInFeedPreview from './LinkedInFeedPreview.svelte';
+  import GoogleSearchPreview from './GoogleSearchPreview.svelte';
   import FeedRuleChoices from './FeedRuleChoices.svelte';
   import OpenPairedBrowser from './OpenPairedBrowser.svelte';
   import { normalizeHost } from '../../extension/src/protocol';
@@ -187,6 +188,7 @@
         hideReelsDiscovery: rules?.['instagram.hide-reels-discovery'] === true, navigationMode };
       case 'facebook': return { site: 'facebook', reelsMode: facebookReelsMode(rules) };
       case 'linkedin': return currentPolicy && { site: 'linkedin', hideNews: rules?.['linkedin.hide-news'] === true };
+      case 'google-search': return currentPolicy && { site: 'google-search', hideAiOverviews: rules?.['google-search.hide-ai-overviews'] === true };
       case 'tiktok': return { site: 'tiktok', navigationMode };
     }
   });
@@ -923,11 +925,13 @@
                 <FacebookFeedPreview reelsMode={facebookReelsMode(currentPolicy?.rules)} grayscale={currentPolicy?.grayscale === true} />
               {:else if feedRules.site === 'linkedin'}
                 <LinkedInFeedPreview hideNews={feedRules.hideNews} grayscale={currentPolicy?.grayscale === true} />
+              {:else if feedRules.site === 'google-search'}
+                <GoogleSearchPreview hideAiOverviews={feedRules.hideAiOverviews} grayscale={currentPolicy?.grayscale === true} />
               {:else}
                 <FeedPreview rules={feedRules} pulse={feedPulse} grayscale={currentPolicy?.grayscale === true} />
               {/if}
             {/if}
-            {#if browserState && browserBridge && feedRules && feedRules.site !== 'tiktok' && feedRules.site !== 'linkedin'}
+            {#if browserState && browserBridge && feedRules && feedRules.site !== 'tiktok' && feedRules.site !== 'linkedin' && feedRules.site !== 'google-search'}
               {#key site.id}
                 <OpenPairedBrowser bridge={browserBridge} state={browserState} siteId={site.id} saving={editingRule} />
               {/key}

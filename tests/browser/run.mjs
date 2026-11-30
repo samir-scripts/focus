@@ -637,6 +637,7 @@ try {
     'www.tiktok.com': viewerFixture,
     'www.facebook.com': join(root, 'tests/sites/fixtures/facebook.html'),
     'www.linkedin.com': join(root, 'tests/sites/fixtures/linkedin.html'),
+    'www.google.com': join(root, 'tests/sites/fixtures/google-search.html'),
   } : {}, selective ? viewerFixture : undefined);
   if (!firefoxOnly) chrome = await chromiumStart();
   if (!chromiumOnly) fox = await firefoxStart();
@@ -654,8 +655,16 @@ try {
   const chromeId = profiles.get('chromium');
   const foxId = profiles.get('firefox');
   if (selective) {
-    results.fixture = 'X, Reddit, YouTube, Instagram, TikTok and Facebook from private loopback HTTPS fixtures; no live sites';
-    await runSelectiveFeed({ engines, profiles, admin, state, setupAction, grant, check, eventually, navigate, visible, removeOrigin, By });
+    results.fixture = 'X, Reddit, YouTube, Instagram, TikTok, Facebook, LinkedIn and Google Search from private loopback HTTPS fixtures; no live sites';
+    const captureSearch = async (browser, engine, state) => {
+      const path = join(root, `artifacts/extensions/search-${engine}-${state}.png`);
+      if (browser.context) await browser.page.screenshot({ path });
+      else {
+        await browser.driver.switchTo().window(browser.page);
+        await writeFile(path, Buffer.from(await browser.driver.takeScreenshot(), 'base64'));
+      }
+    };
+    await runSelectiveFeed({ engines, profiles, admin, state, setupAction, grant, check, eventually, navigate, visible, removeOrigin, captureSearch, By });
   } else if (entry) {
     for (const [name, browser] of engines) {
       await check(`${name}: grant access and measure Allow`, async () => {

@@ -15,6 +15,7 @@ export type ContentRules =
   | { site: 'instagram'; hideSuggestedHome: boolean; hideReelsDiscovery: boolean; navigationMode: NavigationMode }
   | { site: 'facebook'; reelsMode: FacebookReelsMode }
   | { site: 'linkedin'; hideNews: boolean }
+  | { site: 'google-search'; hideAiOverviews: boolean }
   | { site: 'tiktok'; navigationMode: NavigationMode };
 export type Pair = { id: string; label: string; browser: Browser };
 export type Profile = Pair & { online: boolean; protocol?: number | null; updateRequired?: boolean; ackRevision: number | null; origins: string[] };

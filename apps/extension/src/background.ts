@@ -2,6 +2,7 @@ import { catalog } from './sites/catalog';
 import { grantedOrigins, siteOrigins } from './permissions';
 import { facebookReelsMode } from './sites/facebook-policy';
 import { linkedInNewsOrigin } from './sites/linkedin';
+import { googleSearchOrigin } from './sites/google-search';
 import { validSnapshot, validPolicySnapshot, VERSION, type Snapshot } from './protocol';
 import { SiteEntry } from './site-entry';
 import { exactDocumentOrigin, type FeedPolicy } from './sites/feed';
@@ -111,6 +112,7 @@ async function reconcile() {
   const reels = instagram?.['instagram.hide-reels-discovery'] === true;
   const facebook = facebookReelsMode(current?.sites.find((site) => site.id === 'facebook')?.rules);
   const linkedInNews = current?.sites.find((site) => site.id === 'linkedin')?.rules['linkedin.hide-news'] === true;
+  const googleSearchOverview = current?.sites.find(site => site.id === 'google-search')?.rules['google-search.hide-ai-overviews'] === true;
   const xMode = x?.['x.open-following'] ? 'following' : x?.['x.hide-for-you'] ? 'hide' : undefined;
   const redditMode = reddit?.['reddit.hide-all-home'] ? 'all' : reddit?.['reddit.hide-recommendations'] ? 'recommendations' : undefined;
   const youtubeOrigins = enabled ? siteOrigins('youtube').filter((origin) => !origin.includes('://youtu.be/')) : [];
@@ -128,6 +130,7 @@ async function reconcile() {
       activeContent.set(origin, facebook === 'off' ? {} : { facebookReels: facebook });
     }
     if (linkedInNews && origin === `${linkedInNewsOrigin}/*`) activeContent.set(origin, { linkedinNews: true });
+    if (googleSearchOverview && origin === `${googleSearchOrigin}/*`) activeContent.set(origin, { googleSearchOverview: true });
     const shorts = youtubeOrigins.includes(origin);
     const home = hostname === 'www.youtube.com' && youtubeHome;
     if (home || shorts) activeContent.set(origin, { enabled: shorts, ...(home ? { youtubeHome: true } : {}) });

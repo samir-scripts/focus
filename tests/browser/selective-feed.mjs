@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-export async function runSelectiveFeed({ engines, profiles, admin, state, setupAction, grant, check, eventually, navigate, visible, removeOrigin, By }) {
+export async function runSelectiveFeed({ engines, profiles, admin, state, setupAction, grant, check, eventually, navigate, visible, removeOrigin, captureSearch, By }) {
   async function edit(rules) {
     const revision = (await state()).revision;
     await admin('content', String(revision), JSON.stringify(rules));
@@ -24,19 +24,62 @@ export async function runSelectiveFeed({ engines, profiles, admin, state, setupA
   }
   for (const [name, browser] of engines) {
     await check(`${name}: grant the canonical destinations through the extension`, async () => {
-      for (const label of ['YouTube', 'X / Twitter', 'Reddit', 'Instagram', 'TikTok', 'Facebook', 'LinkedIn']) await setupAction(browser, 'select', label);
+      for (const label of ['YouTube', 'X / Twitter', 'Reddit', 'Instagram', 'TikTok', 'Facebook', 'LinkedIn', 'Google Search']) await setupAction(browser, 'select', label);
       await grant(browser);
       const profile = profiles.get(name);
       await eventually('canonical grants acknowledged', async () => {
         const current = await state();
         const p = current.profiles.find(p => p.id === profile);
-        return p?.protocol === 9 && p.ackRevision === current.revision &&
+        return p?.protocol === 10 && p.ackRevision === current.revision &&
           ['https://x.com/*', 'https://www.reddit.com/*', 'https://www.youtube.com/*', 'https://www.instagram.com/*',
-            'https://www.tiktok.com/*', 'https://www.facebook.com/*', 'https://www.linkedin.com/*']
+            'https://www.tiktok.com/*', 'https://www.facebook.com/*', 'https://www.linkedin.com/*', 'https://www.google.com/*']
             .every(origin => p.origins.includes(origin));
       });
     });
   }
+  await check('Google Search: both layouts preserve neighbors and restore on Back, disable and exact grant removal', async () => {
+    const host = 'www.google.com';
+    const layouts = [
+      { name: 'signed-in', route: '/search?q=example', content: '#B2Jtyd' },
+      { name: 'signed-out', route: '/search?q=signed-out', content: '#m-x-content' },
+    ];
+    const neighbors = { 'input[name=q]': true, '#rso a': true, '#center_col section': true, '#rhs': true, 'a[href$="udm=50"]': true };
+    const overview = (browser, { content }, shown) => show(browser, { '#Odp5De': shown, [content]: shown, ...neighbors });
+    const toggle = hideAiOverviews => edit({ site: 'google-search', hideAiOverviews });
+    for (const layout of layouts) {
+      for (const [name, browser] of engines) {
+        await navigate(browser, layout.route, host);
+        await overview(browser, layout, true);
+        await captureSearch(browser, name, `${layout.name}-off`);
+      }
+      await toggle(true);
+      for (const [name, browser] of engines) {
+        await overview(browser, layout, false);
+        await captureSearch(browser, name, `${layout.name}-on`);
+        await click(browser, 'a[href$="udm=50"]');
+        await overview(browser, layout, true);
+        if (browser.context) await browser.page.goBack();
+        else await browser.driver.navigate().back();
+        await overview(browser, layout, false);
+      }
+      await toggle(false);
+      for (const [name, browser] of engines) {
+        await overview(browser, layout, true);
+        await captureSearch(browser, name, `${layout.name}-restored`);
+      }
+    }
+    await toggle(true);
+    for (const [name, browser] of engines) {
+      const [current, other] = name === 'chromium' ? layouts : [...layouts].reverse();
+      await navigate(browser, current.route, host);
+      await overview(browser, current, false);
+      await removeOrigin(browser, 'https://www.google.com/*');
+      await overview(browser, current, true);
+      await navigate(browser, other.route, host);
+      await overview(browser, other, true);
+    }
+    await toggle(false);
+  });
   await check('LinkedIn: hide and restore only News on Home, including replacement, Back and grant removal', async () => {
     const host = 'www.linkedin.com';
     const neighbors = { '#composer': true, '#connection': true, '#puzzles': true, '#ad': true, '#footer': true };

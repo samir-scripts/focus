@@ -390,6 +390,36 @@ describe('desktop shell', () => {
     expect(feed.getByText('LinkedIn News')).toBeTruthy();
   });
 
+  it('previews the Search rule only in With rules and rolls back a stale edit', async () => {
+    const pending = Promise.withResolvers<void>();
+    const save = vi.fn(() => pending.promise);
+    render(App, { browserBridge: {
+      ...nativeBrowserBridge,
+      state: async () => ({ revision: 2, hideShorts: false, accessibility: { holdSeconds: 15, twoStepConfirmation: false },
+        pending: [], profiles: [], open: null, sites: [{
+          id: 'google-search', label: 'Google Search', hosts: ['google.com', 'www.google.com'], grayscale: false,
+          entry: { mode: 'allow' }, rules: { 'google-search.hide-ai-overviews': false },
+        }] }),
+      setContentRules: save,
+    } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Sites' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Google Search' }));
+    const rule = await screen.findByRole<HTMLInputElement>('checkbox', { name: 'Hide AI Overviews' });
+    const before = within(screen.getByRole('region', { name: 'Before' }));
+    const after = within(screen.getByRole('region', { name: 'With rules' }));
+    expect(rule.checked).toBe(false);
+    expect(after.getByText('AI Overview')).toBeTruthy();
+    await fireEvent.click(rule);
+    expect(save).toHaveBeenCalledWith(2, { site: 'google-search', hideAiOverviews: true });
+    expect(before.getByText('AI Overview')).toBeTruthy();
+    expect(after.queryByText('AI Overview')).toBeNull();
+    expect(after.getByText('Web result · Observatory')).toBeTruthy();
+    expect(after.getByText('People also ask')).toBeTruthy();
+    pending.reject('stale_revision');
+    await screen.findByText('Rules changed. Review the current setting and try again.');
+    expect(await after.findByText('AI Overview')).toBeTruthy();
+  });
+
   it('shows the missing schemes and aliases instead of claiming partial grants are applied', async () => {
     render(App, { browserBridge: {
       state: async () => ({

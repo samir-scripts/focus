@@ -9,6 +9,7 @@ export type FeedPolicy = {
   instagram?: InstagramRules; navigation?: NavigationLock;
   facebookReels?: Exclude<FacebookReelsMode, 'off'>;
   linkedinNews?: boolean;
+  googleSearchOverview?: boolean;
 };
 
 const marker = 'data-focus-feed-hidden';

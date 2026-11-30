@@ -1,0 +1,30 @@
+<!doctype html>
+<title>Search fixture</title>
+<form action="/search"><input name="q" value="example" aria-label="Search"></form>
+<nav><a href="/search?q=example" aria-current="page">All</a>
+<a href="/search?q=example&udm=14">Web</a><a href="/search?q=example&udm=2">Images</a>
+<a href="/search?q=example&udm=50">AI Mode</a></nav>
+<div id="Odp5De"><div id="eKIzJc"><div id="dEwkXc"><div id="B2Jtyd" data-async-type="folsrch">
+<div role="heading">AI Overview</div><p>Fictional overview.</p>
+</div></div></div></div>
+<main id="center_col"><div id="rso"><a href="https://example.com/">An article quoting “AI Overview”</a></div>
+<section><h2>People also ask</h2></section></main>
+<aside id="rhs"><h2>Knowledge panel</h2></aside>
+<template id="signed-out-overview">
+  <div id="Odp5De"><div id="eKIzJc" jsname="ZLxsqf" data-lf-template-root>
+    <div id="m-x-content"><div><div role="heading">AI Overview</div><p>Fictional signed-out overview.</p></div></div>
+  </div></div>
+</template>
+<script>
+  // Serve both synthetic layouts on the same canonical HTTPS Search route.
+  const query = new URLSearchParams(location.search).get('q');
+  if (query === 'signed-out') {
+    document.querySelector('#Odp5De').replaceWith(document.querySelector('#signed-out-overview').content.cloneNode(true));
+    document.querySelector('input[name=q]').value = query;
+    for (const link of document.querySelectorAll('nav a')) {
+      const destination = new URL(link.href);
+      destination.searchParams.set('q', query);
+      link.href = destination.href;
+    }
+  }
+</script>
