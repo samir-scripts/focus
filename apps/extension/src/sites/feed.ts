@@ -2,10 +2,12 @@ import type { XMode } from './x';
 import type { RedditMode } from './reddit';
 import type { InstagramRules } from './instagram';
 import type { NavigationLock } from './short-video-navigation';
+import type { FacebookReelsMode } from './facebook-policy';
 
 export type FeedPolicy = {
   enabled?: boolean; x?: XMode; reddit?: RedditMode; youtubeHome?: boolean;
   instagram?: InstagramRules; navigation?: NavigationLock;
+  facebookReels?: Exclude<FacebookReelsMode, 'off'>;
 };
 
 const marker = 'data-focus-feed-hidden';

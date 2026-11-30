@@ -1,5 +1,6 @@
 import { catalog } from './sites/catalog';
 import { grantedOrigins, siteOrigins } from './permissions';
+import { facebookReelsMode } from './sites/facebook-policy';
 import { validSnapshot, validPolicySnapshot, VERSION, type Snapshot } from './protocol';
 import { SiteEntry } from './site-entry';
 import { exactDocumentOrigin, type FeedPolicy } from './sites/feed';
@@ -107,6 +108,7 @@ async function reconcile() {
   const instagram = current?.sites.find((site) => site.id === 'instagram')?.rules;
   const suggested = instagram?.['instagram.hide-suggested-home'] === true;
   const reels = instagram?.['instagram.hide-reels-discovery'] === true;
+  const facebook = facebookReelsMode(current?.sites.find((site) => site.id === 'facebook')?.rules);
   const xMode = x?.['x.open-following'] ? 'following' : x?.['x.hide-for-you'] ? 'hide' : undefined;
   const redditMode = reddit?.['reddit.hide-all-home'] ? 'all' : reddit?.['reddit.hide-recommendations'] ? 'recommendations' : undefined;
   const youtubeOrigins = enabled ? siteOrigins('youtube').filter((origin) => !origin.includes('://youtu.be/')) : [];
@@ -118,6 +120,10 @@ async function reconcile() {
     if (hostname === 'www.reddit.com' && redditMode) activeContent.set(origin, { reddit: redditMode });
     if (origin.startsWith('https://') && (hostname === 'www.instagram.com' || hostname === 'instagram.com') && (suggested || reels)) {
       activeContent.set(origin, { instagram: { suggested, reels } });
+    }
+    // Observe route provenance even when Off; do not project a filter until enabled.
+    if (current && origin === 'https://www.facebook.com/*') {
+      activeContent.set(origin, facebook === 'off' ? {} : { facebookReels: facebook });
     }
     const shorts = youtubeOrigins.includes(origin);
     const home = hostname === 'www.youtube.com' && youtubeHome;
@@ -314,7 +320,7 @@ api.permissions.onRemoved.addListener(() => queue(refreshGrants));
 api.webNavigation?.onHistoryStateUpdated?.addListener(({ tabId, frameId, url }: { tabId: number; frameId: number; url: string }) => {
   const origin = frameId === 0 ? exactDocumentOrigin(url) : undefined;
   if (origin && activeContent.has(origin)) {
-    void call(api.tabs, 'sendMessage', tabId, { type: 'focus-route-change' }, { frameId: 0 }).catch(() => {});
+    void call(api.tabs, 'sendMessage', tabId, { type: 'focus-route-change', url }, { frameId: 0 }).catch(() => {});
   }
 });
 api.alarms.onAlarm.addListener((alarm: any) => { if (alarm.name === 'focus-reconnect') void connect(); });

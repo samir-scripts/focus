@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ContentRules, NavigationMode } from './browser';
+  import type { FacebookReelsMode } from '../../extension/src/sites/facebook-policy';
 
   let { rules, busy, save }: { rules: ContentRules; busy: boolean; save: (rules: ContentRules, pointer: boolean) => void } = $props();
   const labels = {
@@ -13,6 +14,12 @@
     ['openedVideos', 'Opened videos', 'Keep an individually opened video selected.'],
     ['allShortVideoViewers', 'All short-video viewers', 'Also keep the active video selected in discovery feeds.'],
   ];
+  const reelsModes: readonly [FacebookReelsMode, string, string][] = [
+    ['off', 'Off', 'Keep Home shelves, discovery and playback available.'],
+    ['hideHomeShelves', 'Hide Home shelves', 'Hide the Reels shelf on Home only.'],
+    ['hideDiscovery', 'Hide discovery', 'Also hide discovery shortcuts and the discovery feed. Reels you open directly still play.'],
+    ['blockAllReels', 'Block all Reels', 'Includes reels friends send you and longer videos Facebook publishes as reels.'],
+  ];
   let pointer = false;
   let independent = $derived(rules.site === 'youtube' || rules.site === 'instagram');
   let selected = $derived(rules.site === 'youtube' ? [rules.hideHomeRecommendations, rules.hideShorts]
@@ -20,7 +27,7 @@
     : rules.site === 'x' ? [!rules.hideForYou && !rules.openFollowing, rules.hideForYou, rules.openFollowing]
     : rules.site === 'reddit' ? [!rules.hideRecommendations && !rules.hideAllHome, rules.hideRecommendations, rules.hideAllHome] : []);
   function change(index: number, event: Event & { currentTarget: HTMLInputElement }) {
-    if (rules.site === 'tiktok') return;
+    if (rules.site === 'tiktok' || rules.site === 'facebook') return;
     const checked = event.currentTarget.checked;
     const next: ContentRules = rules.site === 'youtube'
       ? { ...rules, ...(index === 0 ? { hideHomeRecommendations: checked } : { hideShorts: checked }) }
@@ -32,7 +39,20 @@
   }
 </script>
 
-{#if rules.site !== 'tiktok'}
+{#if rules.site === 'facebook'}
+  <fieldset class="navigation reels" disabled={busy}>
+    <legend>Reels</legend>
+    {#each reelsModes as [mode, label, hint] (mode)}
+      <label onpointerdown={() => { pointer = true; }} onpointercancel={() => { pointer = false; }}>
+        <input type="radio" name="facebook-reels" aria-label={label} aria-describedby={`facebook-${mode}`}
+          checked={rules.reelsMode === mode} onkeydown={() => { pointer = false; }}
+          onchange={() => { save({ site: 'facebook', reelsMode: mode }, pointer); pointer = false; }} />
+        <span><strong>{label}</strong><small id={`facebook-${mode}`}>{hint}</small></span>
+      </label>
+    {/each}
+  </fieldset>
+  <small class="comments">Applies on www.facebook.com. Inline reels and unrecognized layouts are not blocked.</small>
+{:else if rules.site !== 'tiktok'}
 <fieldset aria-label={rules.site === 'instagram' ? 'Instagram content rules' : independent ? 'Discovery' : 'Home feed'} disabled={busy}>
   {#each labels[rules.site] as [label, hint], index (label)}
     <label onpointerdown={() => { pointer = true; }} onpointercancel={() => { pointer = false; }}>
@@ -70,6 +90,12 @@
   input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   small { display: block; color: var(--muted); font-size: 12px; line-height: 16px; }
   .navigation legend { padding: 0; font-size: 14px; font-weight: 700; }
+  .reels label { border-top: 1px solid var(--divider); padding-block: 6px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .reels label { transition: background-color var(--motion-hover) var(--ease); }
+    .reels label:hover { background-color: var(--rail); }
+    .reels label:active input { transform: translateY(1px); }
+  }
   .comments { margin: 3px 0 0 24px; }
   @media (forced-colors: none) {
     input {

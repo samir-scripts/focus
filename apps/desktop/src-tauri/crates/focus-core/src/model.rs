@@ -34,6 +34,10 @@ fn first_wire_version() -> u16 { 1 }
 #[serde(rename_all = "camelCase")]
 pub enum NavigationMode { Off, OpenedVideos, AllShortVideoViewers }
 
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum FacebookReelsMode { Off, HideHomeShelves, HideDiscovery, BlockAllReels }
+
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(tag = "site", rename_all = "lowercase", rename_all_fields = "camelCase", deny_unknown_fields)]
 pub enum ContentRules {
@@ -42,6 +46,7 @@ pub enum ContentRules {
     Youtube { hide_shorts: bool, hide_home_recommendations: bool, navigation_mode: Option<NavigationMode> },
     Instagram { hide_suggested_home: bool, hide_reels_discovery: bool, navigation_mode: Option<NavigationMode> },
     Tiktok { navigation_mode: NavigationMode },
+    Facebook { reels_mode: FacebookReelsMode },
 }
 
 pub static SITES: LazyLock<Vec<Site<'static>>> = LazyLock::new(|| {

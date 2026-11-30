@@ -12,9 +12,11 @@
   import SiteEntryEditor from './SiteEntryEditor.svelte';
   import FeedPreview from './FeedPreview.svelte';
   import InstagramFeedPreview from './InstagramFeedPreview.svelte';
+  import FacebookFeedPreview from './FacebookFeedPreview.svelte';
   import FeedRuleChoices from './FeedRuleChoices.svelte';
   import OpenPairedBrowser from './OpenPairedBrowser.svelte';
   import { normalizeHost } from '../../extension/src/protocol';
+  import { facebookReelsMode } from '../../extension/src/sites/facebook-policy';
   import { graceMessage, startGraceSession, type GraceOutcome } from './grace';
   import graceMark from './assets/grace-mark.svg';
   import HomeTypewriter from './typewriter/HomeTypewriter.svelte';
@@ -182,6 +184,7 @@
         hideHomeRecommendations: rules?.['youtube.hide-home-recommendations'] === true, navigationMode };
       case 'instagram': return { site: 'instagram', hideSuggestedHome: rules?.['instagram.hide-suggested-home'] === true,
         hideReelsDiscovery: rules?.['instagram.hide-reels-discovery'] === true, navigationMode };
+      case 'facebook': return { site: 'facebook', reelsMode: facebookReelsMode(rules) };
       case 'tiktok': return { site: 'tiktok', navigationMode };
     }
   });
@@ -914,6 +917,8 @@
             {#if browserState && feedRules && feedRules.site !== 'tiktok'}
               {#if feedRules.site === 'instagram'}
                 <InstagramFeedPreview rules={feedRules} grayscale={currentPolicy?.grayscale === true} />
+              {:else if feedRules.site === 'facebook'}
+                <FacebookFeedPreview reelsMode={facebookReelsMode(currentPolicy?.rules)} grayscale={currentPolicy?.grayscale === true} />
               {:else}
                 <FeedPreview rules={feedRules} pulse={feedPulse} grayscale={currentPolicy?.grayscale === true} />
               {/if}
