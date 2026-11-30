@@ -47,6 +47,7 @@ pub enum ContentRules {
     Instagram { hide_suggested_home: bool, hide_reels_discovery: bool, navigation_mode: Option<NavigationMode> },
     Tiktok { navigation_mode: NavigationMode },
     Facebook { reels_mode: FacebookReelsMode },
+    Linkedin { hide_news: bool },
 }
 
 pub static SITES: LazyLock<Vec<Site<'static>>> = LazyLock::new(|| {

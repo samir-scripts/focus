@@ -8,6 +8,7 @@
     reddit: [['Off', 'Show the usual Home feeds.'], ['Hide recommendations', 'Keep the Following feed.'], ['Hide all Home feeds', 'Hide For You and Following feeds.']],
     youtube: [['Hide Home recommendations', 'Remove suggested videos from Home.'], ['Hide Shorts shelves and discovery', 'Keep directly opened Shorts playable.']],
     instagram: [['Hide suggested Home posts', 'Keep posts from accounts you follow.'], ['Hide Reels discovery', 'Keep individually opened reels playable.']],
+    linkedin: [['Hide LinkedIn News', 'Hide the editorial News panel on Home.']],
   };
   const modes: readonly [NavigationMode, string, string?][] = [
     ['off', 'Off'],
@@ -21,9 +22,10 @@
     ['blockAllReels', 'Block all Reels', 'Includes reels friends send you and longer videos Facebook publishes as reels.'],
   ];
   let pointer = false;
-  let independent = $derived(rules.site === 'youtube' || rules.site === 'instagram');
+  let independent = $derived(rules.site === 'youtube' || rules.site === 'instagram' || rules.site === 'linkedin');
   let selected = $derived(rules.site === 'youtube' ? [rules.hideHomeRecommendations, rules.hideShorts]
     : rules.site === 'instagram' ? [rules.hideSuggestedHome, rules.hideReelsDiscovery]
+    : rules.site === 'linkedin' ? [rules.hideNews]
     : rules.site === 'x' ? [!rules.hideForYou && !rules.openFollowing, rules.hideForYou, rules.openFollowing]
     : rules.site === 'reddit' ? [!rules.hideRecommendations && !rules.hideAllHome, rules.hideRecommendations, rules.hideAllHome] : []);
   function change(index: number, event: Event & { currentTarget: HTMLInputElement }) {
@@ -32,6 +34,7 @@
     const next: ContentRules = rules.site === 'youtube'
       ? { ...rules, ...(index === 0 ? { hideHomeRecommendations: checked } : { hideShorts: checked }) }
       : rules.site === 'instagram' ? { ...rules, ...(index === 0 ? { hideSuggestedHome: checked } : { hideReelsDiscovery: checked }) }
+      : rules.site === 'linkedin' ? { ...rules, hideNews: checked }
       : rules.site === 'x' ? { site: 'x', hideForYou: index === 1, openFollowing: index === 2 }
       : { site: 'reddit', hideRecommendations: index === 1, hideAllHome: index === 2 };
     save(next, pointer);

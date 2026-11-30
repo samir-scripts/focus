@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>LinkedIn News fixture</title>
+<button id="mount">Replace News</button>
+<button id="leave">Open Jobs</button><button id="back">Back</button>
+<main><div id="composer">Start a post</div><article id="connection">Connection post about LinkedIn News</article></main>
+<aside aria-label="Aside">
+  <div id="slot"></div>
+  <div id="puzzles" componentkey="feedRightNavGamesComponentRef"><a href="/games/example/">Puzzle</a></div>
+  <div id="ad">Advertisement</div><footer id="footer">Footer</footer>
+</aside>
+<template id="card">
+  <div><div><div data-display-contents><div id="news" componentkey="f03676e0-7e46-49ad-aacd-751d73ced693">
+    <div><p>LinkedIn News</p><button aria-label="Information">i</button></div>
+    <a href="/news/story/example/">Story</a><a href="/news/daily-rundown/example/">Show all news</a>
+  </div></div></div></div>
+</template>
+<script>
+  const mount = () => document.querySelector('#slot').replaceChildren(document.querySelector('#card').content.cloneNode(true));
+  document.querySelector('#mount').onclick = mount;
+  document.querySelector('#leave').onclick = () => history.pushState({}, '', '/jobs/');
+  document.querySelector('#back').onclick = () => history.back();
+  mount();
+</script>
