@@ -1,5 +1,14 @@
 import assert from 'node:assert/strict';
+import { isAbsolute } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
+
+const proof = process.argv[2];
+if (!proof) {
+  console.error('Usage: node apps/desktop/tools/test-settings-print.mjs <proof path or URL>');
+  process.exit(2);
+}
+const proofUrl = isAbsolute(proof) || !URL.canParse(proof) ? pathToFileURL(proof).href : proof;
 
 const browser = await chromium.launch({ channel: 'chrome' });
 try {
@@ -7,8 +16,7 @@ try {
     viewport: { width: 960, height: 640 }, deviceScaleFactor: 1, reducedMotion: 'reduce',
     recordVideo: process.env.CAPTURE ? { dir: process.env.CAPTURE, size: { width: 960, height: 640 } } : undefined,
   });
-  const frozenProof = new URL('../../../docs/design/productivity/references/3f-settings-print.html', import.meta.url);
-  await page.goto(process.argv[2] ?? frozenProof.href);
+  await page.goto(proofUrl);
   const heading = page.getByRole('heading', { name: 'Settings', exact: true });
   await heading.waitFor();
   await page.evaluate(() => document.fonts.ready);
